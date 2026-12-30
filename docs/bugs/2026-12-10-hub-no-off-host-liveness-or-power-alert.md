@@ -61,4 +61,10 @@ So the rules, Alertmanager and the way out to the webhook are proven each time, 
 
 Limits, to be said in the guide: Hostinger and hub both down; the mail account that both use is blocked; the webhook alone is down (reported as "silent", the text must say so).
 
-Open: is a path without login on the webhook acceptable (security lead); facts about Hostinger are from 2026-12-10 and must be read again by someone who may go there.
+Security lead, 2026-12-30, for the spec:
+
+- must: only the prober of Hostinger can reach the path (a rule at Cloudflare, not a token), and it has a rate limit. First to confirm: the address that Hostinger sends from is stable; if not, Cloudflare Access.
+- must_not: the path without login can write or refresh the time of the last signal. Offline test: POST and PUT to it change nothing. Only the way of Alertmanager with its login writes it.
+- The prober is a new object on Hostinger; its target stands in the private overlay.
+
+Open: facts about Hostinger are from 2026-12-10 and must be read again by someone who may go there.
