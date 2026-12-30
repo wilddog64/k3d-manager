@@ -5,6 +5,7 @@
 - The OrbStack update alert and provider guide name the guarded hub upgrade command.
 - A roadmap-only push runs the focused Remote Login sentence check instead of the full web console SSH test suite.
 - Making, listing and deleting a vCluster always names the host cluster that was checked, never another one that happens to be active; without a known host cluster nothing is deleted.
+- Hermes calls the webhook down only when it really gives no answer. A late health report has its own message, and no restart is offered while the webhook answers. A health report over 60 seconds leaves a log line with the time of each part.
 
 ## [1.52.0] - 2026-12-29
 

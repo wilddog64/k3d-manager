@@ -1,6 +1,7 @@
 # The hub webhook gave no health answer for five hours overnight, then recovered
 
-**Status:** OPEN — cause found, spec rev 2 (Claude), 2026-12-29; Neon on rev 1: READY WITH FIXES, four blocking and four other points, all taken
+**Status:** LANDED — `b87256fa` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; verified by Claude: WD-E1, 14 of 14 planted errors caught, red on the code before)
+**Fix commit:** b87256fa
 **Priority:** P2 (proposed: Slack buttons can stop for hours; `make restart-webhook` is the workaround; it recovered)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Intermittent five-hour webhook outage with unknown cause; recovered and workaround exists via restart, but needs incident capture."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +9,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** build — since 2026-12-29
+**Waiting on:** live check — since 2026-12-29 (WD-E2, after the deploy of v1.52.1 to the hub)
 **Intent approved:** standing approval, 2026-12-29
 **Intent approval words:** all four points hold: one commit undoes it; no live system is touched by the build; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** `docs/bugs/2026-10-26-webhook-unresponsive-minimal-diagnosis-recovery.md` (closed, cause never found) — read; similarity search not run (Keychain locked)
