@@ -658,3 +658,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 security-checks v0.3.0 promoted by the operator (request #3). raptor v0.0.7 `83c0c18`: "waits for your Promote" in amber, all tests passed, not promoted.
 - 2026-12-30 the two flaky tests are repaired (`7e89fe52`): both failed only when the machine was slow; each repair is proved against the old version.
 - 2026-12-30 dead hub: design rev 2, the hub sends a sign of life to Hostinger; no public path. With the security lead; then the spec.
+- 2026-12-30 found while reading certificate dates for the security lead: the local Argo CD browser certificate on the hub expired 2026-12-06, nothing renews it (docs/bugs/2026-12-30-argocd-browser-certificate-is-never-renewed.md, P3 proposed).
