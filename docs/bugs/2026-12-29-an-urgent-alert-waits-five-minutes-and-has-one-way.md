@@ -1,6 +1,6 @@
 # An urgent alert waits five minutes and has only one way to the operator
 
-**Status:** OPEN — spec rev 2 (Claude), 2026-12-29, after the blind review of Neon (READY WITH FIXES, seven findings, all taken over)
+**Status:** LANDED — `2b082c49` on `k3d-manager-v1.52.1`, 2026-12-30 (Luna; Claude added the guards of the renderer and the tests with the real Alertmanager); UA-E1 passed, UA-E2 open, after the hub deploy
 **Priority:** P2 (security track: an exposure is reported late; the text message works)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
