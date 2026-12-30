@@ -678,3 +678,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 raptor v0.0.8 version names: the operator approved VN-E1 and VN-E2; build after the release of raptor v0.0.7.
 - 2026-12-30 dead-hub alert installed on the hub by the operator (deploy/hub 63fa4cc5). DH-E3 seen, read only, two looks by the operator: alerts 1798668941.86 then 1798669002.82, alive 1798668942.33 then 1798669003.13, 61 seconds apart. The rule `hub-watch` is on Hostinger (seen by the operator). Still open: DH-E2 (stop it for 40 minutes).
 - 2026-12-30 raptor-b: spec rev 1 written (part A look only, B press, C live and backup) and with Opus 4.8 for review; open: the operator's answer to the order of the parts.
+- 2026-12-30 raptor-b: the operator chose part A (the page to look at) as the first build, the press later. Waits for the review of Opus 4.8.
