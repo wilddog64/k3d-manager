@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- When the hub is dead, or runs but its alerts do not get out, Hostinger sends an e-mail after about 20 minutes and a text message after about 35. The operator installs it with `make install-hub-heartbeat` on the hub and `make hub-watch`.
 - A build starts only after the operator says yes to exactly these checks.
 - `make platform-ops` also updates the Keycloak password job where it is installed, and reports a failed look, apply or Vault role as an error.
 - Urgent alerts reach the SMS gateway after 30 seconds and the operator's private Slack conversation when its Hub-only Vault webhook is configured; other critical alerts keep their five-minute wait.

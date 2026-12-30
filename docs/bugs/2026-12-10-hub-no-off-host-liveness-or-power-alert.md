@@ -1,6 +1,6 @@
 # Hub m5: no alert when it runs on battery or goes dark — alerting lives on the hub and dies with it
 
-**Status:** OPEN — found in the 2026-12-10 power-loss incident
+**Status:** LANDED — part 1, the watch from Hostinger, 2026-12-30 (79daba6a, b7539b95); found in the 2026-12-10 power-loss incident; not installed yet
 **Priority:** P2 (proposed; Neon classifies) — a full hub outage went unnoticed for 4.5 h (and 14.7 h on battery before it)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Hub power loss and full outage go completely unalerted because alerting dies with the hub."
 **Introduced by:** pre-existing
@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** build — since 2026-12-30 (spec rev 3, part 1; Luna, slug `hub-heartbeat`)
+**Waiting on:** live check — since 2026-12-30 (the operator installs it, then DH-E2 and DH-E3)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 
