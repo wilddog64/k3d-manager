@@ -1,11 +1,11 @@
 # `make platform-ops` does not apply every credential rotator in its folder
 
-**Status:** OPEN — part 2 repaired in v1.52.0; part 1: spec rev 1 (Claude), 2026-12-30
+**Status:** LANDED — part 1 on `k3d-manager-v1.52.1`, 2026-12-30, offline tested (six planted mistakes caught); part 2 repaired in v1.52.0
+**Fix commit:** 170f26c6
 **Priority:** P2
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-30
 **Branch:** `k3d-manager-v1.52.1`
 **Policy choice:** operator, 2026-12-30: "yes" to "Should `make platform-ops` only update the Keycloak password job where it already exists?"
 **Intent approved:** standing approval, 2026-12-30
