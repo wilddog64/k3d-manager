@@ -7,6 +7,7 @@
 - Making, listing and deleting a vCluster always names the host cluster that was checked, never another one that happens to be active; without a known host cluster nothing is deleted.
 - Hermes calls the webhook down only when it really gives no answer. A late health report has its own message, and no restart is offered while the webhook answers. A health report over 60 seconds leaves a log line with the time of each part.
 - After a restart or `/clear`, a session records its name again and says when nobody listens to the message board for it.
+- The Window list of the agent dashboards starts with `1d`, `7d` and `30d`; they no longer stand between small versions.
 
 ## [1.52.0] - 2026-12-29
 

@@ -1777,7 +1777,8 @@ def _normalize_version(value):
 
 def _window_order(window):
     if window in WINDOWS:
-        return {"1d": 3, "7d": 2, "30d": 1}[window]
+        # Above every version: a small number would be equal to that of v0.0.1 to v0.0.3.
+        return 1_000_000_000_000 - WINDOWS[window]
     version = _normalize_version(window)
     if version is None:
         return None
