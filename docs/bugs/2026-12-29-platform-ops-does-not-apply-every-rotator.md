@@ -41,7 +41,7 @@ Found by reading the code, 2026-12-29.
    Vault role; a failed Vault role returns 1 after its `_err`. A missing manifest stays a no-op. `deploy_keycloak` (line 140) stops when it returns an error.
 4. `docs/howto/rotate-service-credentials.md:46`: names Keycloak: updated only where it is installed; the first installation comes from the
    Keycloak deploy, because a first rotation changes the admin password.
-5. `CHANGELOG.md`: one line under Unreleased.
+5. The line for the changelog is written by Claude after the landing; the worker does not touch that file (another build has it).
 
 What NOT to do: no change in any `*-credential-rotator.yaml`; no command against a real cluster or Vault; no new option to force the first
 installation; do not load a plugin a second way; do not git add, commit or push; do not touch `memory-bank/`.
@@ -56,7 +56,6 @@ installation; do not load a plugin a second way; do not git add, commit or push;
 | `scripts/tests/plugins/keycloak_credential_rotator.bats` | tests for item 3; the existing ones stay as they are |
 | `scripts/tests/plugins/argocd_platform_ops_notifications_slack.bats` | only if its stubs need the new plugin; no assertion is removed |
 | `docs/howto/rotate-service-credentials.md` | item 4 |
-| `CHANGELOG.md` | item 5 |
 
 ## Contract readers
 
