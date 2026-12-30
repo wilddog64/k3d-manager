@@ -657,3 +657,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 urgent alert live on the hub: deploy of `3878adf7` (CI green, 7 of 7), Slack address stored by the operator, route and label active in the running service. One TEST alert, approved by the operator, came as a text message and in Slack within a minute: LIVE-VERIFIED.
 - 2026-12-30 security-checks v0.3.0 promoted by the operator (request #3). raptor v0.0.7 `83c0c18`: "waits for your Promote" in amber, all tests passed, not promoted.
 - 2026-12-30 the two flaky tests are repaired (`7e89fe52`): both failed only when the machine was slow; each repair is proved against the old version.
+- 2026-12-30 dead hub: design rev 2, the hub sends a sign of life to Hostinger; no public path. With the security lead; then the spec.

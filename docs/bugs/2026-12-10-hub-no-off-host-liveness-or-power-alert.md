@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** spec — since 2026-12-27 (design below, 2026-12-30)
+**Waiting on:** spec — since 2026-12-27 (design rev 2 below, 2026-12-30, is with the security lead)
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 
 ## What happened
@@ -39,7 +39,7 @@ There is no off-host check that notices the hub has stopped reporting, and nothi
 
 The second one is the harder one: a health check alone passes there. Both are live checks; the operator approves the time.
 
-## Design for the spec (Claude, 2026-12-30)
+## Design for the spec, rev 1 (Claude, 2026-12-30) — replaced by rev 2 below
 
 Base: the draft [`v1.50.0-hub-offsite-watch.md`](../plans/v1.50.0-hub-offsite-watch.md) with its child a (Hostinger), and the 21 findings in [`2026-12-10-hub-offsite-watch-neon-review.md`](../assets/2026-12-10-hub-offsite-watch-neon-review.md), which were never folded in. Child b (an agent whose program is missing) is a repair of its own and not part of this.
 
@@ -68,3 +68,26 @@ Security lead, 2026-12-30, for the spec:
 - The prober is a new object on Hostinger; its target stands in the private overlay.
 
 Open: facts about Hostinger are from 2026-12-10 and must be read again by someone who may go there.
+
+## Design, rev 2 (Claude, 2026-12-30): the hub sends a sign of life, nobody asks from outside
+
+This takes the place of the design above. Reasons: Prometheus, Argo CD and later the webhook leave the public tunnel, so a probe from outside would lose its targets; and a new public path needs a rule at Cloudflare, a rate limit and a stable address of the sender. None of this is needed when the hub sends.
+
+1. A small program on the hub, started every minute by launchd, reads Alertmanager on the hub itself (`127.0.0.1:19093`).
+2. It sends two times to the metric receiver of Hostinger, over the forward that is there already (`127.0.0.1:9091` on the hub, `scripts/lib/providers/k3s-hostinger.sh:750-757`; Hostinger's Prometheus reads this receiver, `kube-prometheus-stack-acg-values.yaml:97-100`):
+   - "alive": always.
+   - "alerts work": only when `Watchdog` is active and was renewed in the last 5 minutes (so rules and the way to Alertmanager work), and no message was refused since the last look (`alertmanager_notifications_failed_total`).
+3. Rules on Hostinger compare both times with the clock:
+
+| Case | Rule | E-mail | Text message |
+|---|---|---|---|
+| Hub off, asleep, no network, or the link is broken | "alive" is older than 10 minutes, at 30 minutes critical | about 20 min | about 35 min |
+| Hub runs, its alerts do not get out | "alive" is fresh, "alerts work" is older than 10 minutes, at 30 minutes critical | about 20 min | about 35 min |
+| No sign of life was ever received, or the receiver lost it | the value is missing for 15 minutes | about 25 min | no |
+| Hostinger cannot read its secrets | as in child a | about 15 min | no |
+
+Not needed any more: blackbox exporter on Hostinger, public path, rule at Cloudflare, login for Alertmanager at the webhook.
+
+Read on the hub, 2026-12-30: `Watchdog` active, last renewed 100 s before the look; failed counters all 0; port 9091 answers 200.
+
+Limits: a broken link looks like a dead hub, the text must say so; a blocked mail account is seen at the first refused message, not before; Hostinger and hub both down stays unseen.
