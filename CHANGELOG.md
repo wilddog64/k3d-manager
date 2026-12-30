@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - A build starts only after the operator says yes to exactly these checks.
+- `make platform-ops` also updates the Keycloak password job where it is installed, and reports a failed look, apply or Vault role as an error.
 - Urgent alerts reach the SMS gateway after 30 seconds and the operator's private Slack conversation when its Hub-only Vault webhook is configured; other critical alerts keep their five-minute wait.
 - The hub loads validated Prometheus probes and rules from its private monitoring overlay; an alert warns when its loaded marker is absent.
 - The OrbStack update alert and provider guide name the guarded hub upgrade command.

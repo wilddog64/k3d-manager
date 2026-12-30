@@ -1,11 +1,12 @@
 # The build gate accepts "Intent approved" without a source, so a wrong summary starts a build
 
-**Status:** OPEN — spec rev 4 (Claude), 2026-12-29; the security lead on rev 1: five findings, on rev 2: one more fix (the list for standing approval lets new files through), on rev 3: a larger core and one file off the first list, "then I am READY"; all taken
+**Status:** LANDED — `k3d-manager-v1.52.1`, 2026-12-30, offline tested (AS-E1, AS-E2); read and approved by the security lead; the source of an operator approval is asked from 2026-12-31 on
+**Fix commit:** cd45d709
+**Instruction files approved:** operator, 2026-12-30: "yes" to landing with the changes to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `docs/process/rules.md`; these four only
 **Priority:** P2 (proposed; the operator can stop a build by hand, nothing lands without tests and review)
 **Introduced by:** pre-existing (v1.43.15, the gate itself)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-30 (built; Claude finished it, the security lead reads the diff)
 **Branch:** `k3d-manager-v1.52.1`
 **Approval:** operator, 2026-12-29: "yes" to "Shall I file this as a P2 bug and write the plan now, ahead of the t-rex work?"
 **Policy choice:** operator, 2026-12-29: "yes" to "Shall I plan it that way: B, with a short list that you approve first?" (B: documents and test data, and certain harmless program files, each listed by name)

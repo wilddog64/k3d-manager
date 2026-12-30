@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** dispatch — since 2026-12-30 (full spec, rev 3, at the end; DH-E1 to DH-E3 approved; security lead 2026-12-30: ready, two additions folded in; the build starts when `approval-gate` has landed, both change the `Makefile`)
+**Waiting on:** build — since 2026-12-30 (spec rev 3, part 1; Luna, slug `hub-heartbeat`)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 
@@ -139,7 +139,7 @@ Part 2, later: Hostinger cannot read its secrets (child a of the old draft, with
 - Mail that is refused is seen at the next message that Alertmanager tries to send, not before.
 - A second failure within 2 hours after the first one can reach the phone late, because Alertmanager still holds the group (`group_interval`).
 
-### Files
+## Files
 
 | File | Item |
 |---|---|
@@ -151,12 +151,12 @@ Part 2, later: Hostinger cannot read its secrets (child a of the old draft, with
 
 If an inventory test names another file in which a new program or guide must be listed, add that line and report it.
 
-### What NOT to do
+## What NOT to do
 
 - No request to a real port 9091, 19093 or 6443, and no `kubectl` or `launchctl` against a real system, in a test or by hand. No change of the receiver, the forward or Alertmanager.
 - No commit and no push.
 
-### Contract readers
+## Contract readers
 
 - Port 9091 on the hub: writer `k3s-hostinger.sh:750-757`, unchanged; new user `hub_heartbeat.py`. **It must stay bound to `127.0.0.1`.** Port 19093: writer `com.k3d-manager.alertmanager-port-forward.plist.tmpl`, unchanged; new reader the same program.
 - Service `prometheus-pushgateway` on Hostinger: **must stay `ClusterIP`, never an ingress.** Otherwise anybody could send a sign of life. Writer `scripts/plugins/observability.sh:848-860`; a test pins both.
