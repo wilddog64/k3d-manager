@@ -162,6 +162,7 @@ Use `-h` or `--help` with any function for a brief usage message:
 | `observability_status` | `scripts/plugins/observability.sh` | Show pod status for `monitoring` and `trivy-system` namespaces on both Hub (k3d) and ACG (ubuntu-k3s) |
 | `observability_seed_grafana` | `scripts/plugins/observability.sh` | Public entrypoint: seed the Grafana Vault KV store with fresh admin credentials if absent (idempotent fresh-generate strategy); callable during cluster bring-up for self-healing after Vault raft wipe on rebuild (v1.29.0+) |
 | `observability_alertmanager_config` | `scripts/plugins/observability.sh` | Apply the Alertmanager config to the hub (`make alertmanager-config`); single shared apply path (v1.42.0+) |
+| `alertmanager-slack-secret` | `Makefile` | Read and validate the Hub-only urgent-alert Slack incoming webhook URL, then store it in Vault without a Keychain copy |
 | `trivy_scan_report` | `scripts/plugins/observability.sh` | Print VulnerabilityReport summary (namespace, name, critical, high counts) for both Hub and ACG clusters |
 | `signing_init` | `scripts/plugins/signing.sh` | Initialize cosign keypair: generate or restore from Keychain backup (prefer restore if available), write to Vault `secret/cosign/signing`, mirror public key via ESO, backup private key to Keychain, install read-only Vault policy |
 | `signing_status` | `scripts/plugins/signing.sh` | Report cosign key material status: `vault_key` (present/absent), `keychain_backup` (present/absent), `eso_public_secret` (present/absent) |

@@ -242,7 +242,7 @@ install-test-metrics:
 	fi
 
 .PHONY: install-web-console-sshd uninstall-web-console-sshd revoke-web-console-sshd web-console-sshd-check install-web-console-totp uninstall-web-console-totp web-console-totp-enroll web-console-totp-rotate web-console-totp-status
-.PHONY: private-overlay check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish install-prometheus-auth-proxy
+.PHONY: private-overlay check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-slack-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish install-prometheus-auth-proxy
 .PHONY: test-operator-acceptance test-operator-acceptance-live
 
 ## Export Hub Vault PKI root CA and trust it in macOS System Keychain (local GUI session required)
@@ -1424,6 +1424,29 @@ alertmanager-secret:
 	  echo "[alertmanager-secret] sms_gateway backed up to Keychain"; \
 	_keychain_write k3dm-alertmanager-gmail-app-password "$$USER" "$$_pw" 2>/dev/null && \
 	  echo "[alertmanager-secret] gmail_app_pw backed up to Keychain"
+
+## Store the optional Hub-only urgent-alert Slack incoming webhook URL in Vault
+alertmanager-slack-secret:
+	@set +x; \
+	if [ -t 0 ]; then \
+	  printf 'Slack incoming webhook URL: ' >&2; stty -echo; IFS= read -r _url; _read_status=$$?; stty echo; printf '\n' >&2; \
+	else \
+	  _url="$$(cat)"; _read_status=$$?; \
+	fi; \
+	[ "$$_read_status" -eq 0 ] || { echo '[alertmanager-slack-secret] ERROR: could not read URL' >&2; exit 1; }; \
+	_body=$$(mktemp) && _hdr=$$(mktemp) || { echo '[alertmanager-slack-secret] ERROR: could not create temporary files' >&2; exit 1; }; \
+	trap 'rm -f "$$_body" "$$_hdr"' EXIT; \
+	if ! printf '%s' "$$_url" | python3 -c 'import re,sys; raw=sys.stdin.read(); raw=raw[:-1] if raw.endswith("\n") else raw; sys.exit(0 if re.fullmatch(r"https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+", raw, flags=re.ASCII) else 1)' >/dev/null 2>&1; then \
+	  echo '[alertmanager-slack-secret] ERROR: URL is empty or invalid' >&2; exit 1; \
+	fi; \
+	printf '%s' "$$_url" | python3 -c 'import json,sys; raw=sys.stdin.read(); raw=raw[:-1] if raw.endswith("\n") else raw; json.dump({"data":{"url":raw}},sys.stdout)' > "$$_body" || { echo '[alertmanager-slack-secret] ERROR: URL is invalid' >&2; exit 1; }; \
+	_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d); \
+	[ -n "$$_tok" ] || { echo '[alertmanager-slack-secret] ERROR: cannot read Hub Vault root token' >&2; exit 1; }; \
+	printf 'X-Vault-Token: %s\n' "$$_tok" > "$$_hdr"; \
+	curl -sf --request POST --header "@$$_hdr" --header 'Content-Type: application/json' --data-binary "@$$_body" \
+	  http://127.0.0.1:18200/v1/secret/data/k3d-manager/alertmanager-slack >/dev/null || \
+	  { echo '[alertmanager-slack-secret] ERROR: Vault write failed (is the Vault port-forward on 127.0.0.1:18200 up?)' >&2; exit 1; }; \
+	echo '[alertmanager-slack-secret] URL stored in Hub Vault'
 
 ## Restore the Alertmanager Gmail App Password from Keychain into Vault, then rebuild the Alertmanager Secret
 restore-google-app-password:

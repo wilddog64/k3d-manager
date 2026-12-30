@@ -161,6 +161,14 @@ function _observability_check_overlay_file() {
 }
 
 function _observability_apply_alertmanager_config() {
+  local _wasx=0 _status=0
+  case $- in *x*) _wasx=1; set +x ;; esac
+  _observability_apply_alertmanager_config_impl "$@" || _status=$?
+  (( _wasx )) && set -x
+  return "${_status}"
+}
+
+function _observability_apply_alertmanager_config_impl() {
   local _context="$1" _label="${2:-}"
   _info "[observability] Reading Alertmanager credentials from Vault..."
   local _vault_addr="http://127.0.0.1:18200"
@@ -178,9 +186,8 @@ function _observability_apply_alertmanager_config() {
         v=[d['gmail_from'],d['gmail_app_pw'],d['sms_gateway']]; all(v) or sys.exit(1); print('|'.join(v))" 2>/dev/null); then
     _am_creds=""
   fi
-  rm -f "${_vault_hdr}"
-
   if [[ -z "${_am_creds}" ]]; then
+    rm -f "${_vault_hdr}"
     _warn "[observability] Alertmanager Vault secret not found — skipping SMS config${_label}"
     _warn "[observability] Run: make alertmanager-secret to configure"
     return 1
@@ -193,21 +200,50 @@ function _observability_apply_alertmanager_config() {
   _sms_gateway="${_rest##*|}"
 
   local _am_tmpl="${SCRIPT_DIR}/etc/prometheus/alertmanager.yaml.tmpl"
-  local _am_config
+  local _am_config _slack_url="" _slack_json
   # shellcheck disable=SC2016
   _am_config=$(ALERTMANAGER_GMAIL_FROM="${_gmail_from}" \
     ALERTMANAGER_GMAIL_APP_PW="${_gmail_app_pw}" \
     ALERTMANAGER_SMS_GATEWAY="${_sms_gateway}" \
     envsubst '${ALERTMANAGER_GMAIL_FROM} ${ALERTMANAGER_GMAIL_APP_PW} ${ALERTMANAGER_SMS_GATEWAY}' \
-    < "${_am_tmpl}")
+    < "${_am_tmpl}") || _am_config=""
+  if [[ -z "${_am_config}" ]]; then
+    rm -f "${_vault_hdr}"
+    _warn "[observability] Alertmanager config could not be rendered${_label}; the old one stays"
+    return 1
+  fi
+  if [[ "${_context}" == 'k3d-k3d-cluster' ]]; then
+    if _slack_json=$(curl -sf \
+        --header "@${_vault_hdr}" \
+        "${_vault_addr}/v1/secret/data/k3d-manager/alertmanager-slack" 2>/dev/null); then
+      _slack_url=$(printf '%s' "${_slack_json}" | python3 -c 'import json,re,sys; d=json.load(sys.stdin).get("data",{}).get("data",{}); v=d.get("url", ""); sys.stdout.write(v) if isinstance(v,str) and re.fullmatch(r"https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+", v, flags=re.ASCII) else sys.exit(1)' 2>/dev/null || true)
+    fi
+    if [[ -z "${_slack_url}" ]]; then
+      _warn "[observability] Vault secret secret/k3d-manager/alertmanager-slack missing or invalid; urgent alerts will use SMS only"
+    else
+      local _slack_block_tmpl="${SCRIPT_DIR}/etc/prometheus/alertmanager-urgent-slack.yaml.tmpl" _slack_block _with_slack
+      _slack_block=$(ALERTMANAGER_SLACK_URL="${_slack_url}" envsubst '${ALERTMANAGER_SLACK_URL}' < "${_slack_block_tmpl}")
+      _with_slack=$(ALERTMANAGER_SLACK_BLOCK="${_slack_block}" python3 -c 'import os,sys; config=sys.stdin.read(); marker="    # slack for urgent alerts"; sys.stdout.write(config.replace(marker, os.environ["ALERTMANAGER_SLACK_BLOCK"], 1))' <<< "${_am_config}") || _with_slack=""
+      if [[ "${_with_slack}" == *'slack_configs:'* ]]; then
+        _am_config="${_with_slack}"
+      else
+        _warn "[observability] The Slack block could not be rendered; urgent alerts will use SMS only"
+      fi
+    fi
+  fi
+  rm -f "${_vault_hdr}"
   local _am_tmpfile
   _am_tmpfile=$(mktemp)
   printf '%s' "${_am_config}" > "${_am_tmpfile}"
-  _kubectl create secret generic alertmanager-smtp-secret \
+  if ! _kubectl create secret generic alertmanager-smtp-secret \
     --context "${_context}" \
     -n monitoring \
     --from-file=alertmanager.yaml="${_am_tmpfile}" \
-    --dry-run=client -o yaml | _kubectl apply --context "${_context}" -f - >/dev/null
+    --dry-run=client -o yaml | _kubectl apply --context "${_context}" -f - >/dev/null; then
+    rm -f "${_am_tmpfile}"
+    _warn "[observability] Alertmanager config secret was NOT applied${_label} (${_context}); the old one stays"
+    return 1
+  fi
   rm -f "${_am_tmpfile}"
   _info "[observability] Alertmanager config secret applied${_label} (${_context})"
 }

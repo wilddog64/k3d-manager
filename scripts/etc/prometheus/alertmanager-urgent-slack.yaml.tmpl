@@ -1,0 +1,5 @@
+    slack_configs:
+      - api_url: '${ALERTMANAGER_SLACK_URL}'
+        send_resolved: true
+        title: '[{{ .Status }}] {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Status }} {{ .Labels.alertname }}: {{ .Annotations.summary }} {{ .Annotations.description }}{{ end }}'

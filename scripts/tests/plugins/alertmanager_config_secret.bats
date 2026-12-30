@@ -47,7 +47,7 @@ setup() {
   [ "${status}" -eq 0 ]
   [ "${output}" = "null" ]
 
-  run yq -r '.route.routes[2].receiver' "${tmpl}"
+  run yq -r '.route.routes[3].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical" ]
 }
@@ -55,20 +55,20 @@ setup() {
 @test "Alertmanager sends ACG sandbox criticals to email, not SMS" {
   local tmpl="${ETC_DIR}/prometheus/alertmanager.yaml.tmpl"
 
-  run yq -r '.route.routes[1].receiver' "${tmpl}"
+  run yq -r '.route.routes[2].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "platform-warning" ]
 
-  run yq -r '.route.routes[1].matchers[]' "${tmpl}"
+  run yq -r '.route.routes[2].matchers[]' "${tmpl}"
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"severity = critical"* ]]
   [[ "${output}" == *'cluster =~ "acg|ubuntu-k3s"'* ]]
 
-  run yq -r '.route.routes[2].matchers[0]' "${tmpl}"
+  run yq -r '.route.routes[3].matchers[0]' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "severity = critical" ]
 
-  run yq -r '.route.routes[2].receiver' "${tmpl}"
+  run yq -r '.route.routes[3].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical" ]
 }
@@ -95,6 +95,14 @@ setup() {
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical" ]
 
+  run amtool config routes test --config.file="${rendered}" delivery=urgent severity=critical cluster=hub
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "urgent" ]
+
+  run amtool config routes test --config.file="${rendered}" delivery=urgent severity=critical cluster=acg
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "urgent" ]
+
   run amtool config routes test --config.file="${rendered}" alertname=TrivyCriticalVulnerabilityDetected severity=critical cluster=hub
   [ "${status}" -eq 0 ]
   [ "${output}" = "null" ]
@@ -116,11 +124,11 @@ setup() {
 @test "Alertmanager routes KubeJobFailed to platform-warning" {
   local tmpl="${ETC_DIR}/prometheus/alertmanager.yaml.tmpl"
 
-  run yq -r '.route.routes[3].matchers[0]' "${tmpl}"
+  run yq -r '.route.routes[4].matchers[0]' "${tmpl}"
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"KubeJobFailed"* ]]
 
-  run yq -r '.route.routes[3].receiver' "${tmpl}"
+  run yq -r '.route.routes[4].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "platform-warning" ]
 }
@@ -141,7 +149,7 @@ setup() {
 @test "Alertmanager keeps the critical route before platform-warning" {
   local tmpl="${ETC_DIR}/prometheus/alertmanager.yaml.tmpl"
 
-  run yq -r '.route.routes[2].receiver + " " + .route.routes[3].receiver' "${tmpl}"
+  run yq -r '.route.routes[3].receiver + " " + .route.routes[4].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical platform-warning" ]
 }
@@ -191,7 +199,7 @@ EOF
       _info() { :; }
       _warn() { :; }
       _kubectl() { kubectl "$@"; }
-      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="${1%/scripts/plugins/observability.sh}"
+      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts"
       source "${OBSERVABILITY_PLUGIN}"
       _observability_apply_alertmanager_config ctx-x
     ' _ "${BATS_TEST_DIRNAME}/../../.."
@@ -217,7 +225,7 @@ EOF
       _info() { :; }
       _warn() { :; }
       _kubectl() { kubectl "$@"; }
-      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="${1%/scripts/plugins/observability.sh}"
+      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts"
       source "${OBSERVABILITY_PLUGIN}"
       _observability_apply_alertmanager_config ctx-x && exit 1
       observability_alertmanager_config && exit 1
@@ -244,7 +252,7 @@ EOF
       _info() { :; }
       _warn() { :; }
       _kubectl() { kubectl "$@"; }
-      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="${1%/scripts/plugins/observability.sh}"
+      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts"
       source "${OBSERVABILITY_PLUGIN}"
       declare -F _observability_apply_alertmanager_config >/dev/null || exit 1
       _observability_apply_alertmanager_config ctx-x >/dev/null

@@ -16,6 +16,12 @@ route:
         - alertname = TrivyCriticalVulnerabilityDetected
       receiver: 'null'
     - matchers:
+        - delivery = urgent
+      receiver: urgent
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+    - matchers:
         - severity = critical
         - cluster =~ "acg|ubuntu-k3s"
       receiver: platform-warning
@@ -53,6 +59,23 @@ receivers:
           where:{{ if .Labels.namespace }} ns={{ .Labels.namespace }}{{ end }}{{ if .Labels.instance }} instance={{ .Labels.instance }}{{ end }}{{ if .Labels.job }} job={{ .Labels.job }}{{ end }}
           since: {{ .StartsAt.UTC.Format "2006-01-02 15:04 UTC" }} ended: {{ .EndsAt.UTC.Format "2006-01-02 15:04 UTC" }}
           {{ end }}
+  - name: urgent
+    email_configs:
+      - to: '${ALERTMANAGER_SMS_GATEWAY}'
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }} on {{ if .GroupLabels.cluster }}{{ .GroupLabels.cluster }}{{ else }}unknown-cluster{{ end }} ({{ .Alerts.Firing | len }})'
+        text: |-
+          {{ range .Alerts.Firing }}{{ .Labels.alertname }}{{ if .Labels.severity }} [{{ .Labels.severity }}]{{ end }} on {{ if .Labels.cluster }}{{ .Labels.cluster }}{{ else }}unknown-cluster{{ end }}
+          {{ if .Annotations.description }}{{ .Annotations.description }}{{ else if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}(rule carries no description){{ end }}
+          where:{{ if .Labels.namespace }} ns={{ .Labels.namespace }}{{ end }}{{ if .Labels.pod }} pod={{ .Labels.pod }}{{ end }}{{ if .Labels.node }} node={{ .Labels.node }}{{ end }}{{ if .Labels.instance }} instance={{ .Labels.instance }}{{ end }}{{ if .Labels.job }} job={{ .Labels.job }}{{ end }}
+          since: {{ .StartsAt.UTC.Format "2006-01-02 15:04 UTC" }}
+          {{ end }}
+          {{ range .Alerts.Resolved }}RESOLVED {{ .Labels.alertname }}{{ if .Labels.severity }} [{{ .Labels.severity }}]{{ end }} on {{ if .Labels.cluster }}{{ .Labels.cluster }}{{ else }}unknown-cluster{{ end }}
+          where:{{ if .Labels.namespace }} ns={{ .Labels.namespace }}{{ end }}{{ if .Labels.instance }} instance={{ .Labels.instance }}{{ end }}{{ if .Labels.job }} job={{ .Labels.job }}{{ end }}
+          since: {{ .StartsAt.UTC.Format "2006-01-02 15:04 UTC" }} ended: {{ .EndsAt.UTC.Format "2006-01-02 15:04 UTC" }}
+          {{ end }}
+    # slack for urgent alerts
   - name: platform-warning
     email_configs:
       - to: '${ALERTMANAGER_GMAIL_FROM}'
