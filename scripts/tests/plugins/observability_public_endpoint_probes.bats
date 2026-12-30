@@ -92,3 +92,12 @@ assert (down["expr"], down["for"], down["labels"]) == (
 assert "on()" in loop["expr"] and "< 1200" in loop["expr"]
 PY
 }
+
+@test "the tcp module is there" {
+  values="${BATS_TEST_DIRNAME}/../../etc/helm/observability/blackbox-exporter-values.yaml"
+  run grep -A 5 -F 'tcp_connect:' "${values}"
+  [ "${status}" -eq 0 ] || return 1
+  [[ "${output}" == *"prober: tcp"* ]] || return 1
+  [[ "${output}" == *"timeout: 5s"* ]] || return 1
+  [[ "${output}" == *"preferred_ip_protocol: ip4"* ]]
+}

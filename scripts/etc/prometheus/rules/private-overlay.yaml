@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: private-overlay
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: private.overlay
+      rules:
+        - alert: PrivateOverlayNotLoaded
+          expr: absent(k3dm_private_overlay_loaded)
+          for: 15m
+          labels:
+            severity: warning
+            cluster: hub
+          annotations:
+            summary: The private monitoring part of the hub is not loaded
+            description: >-
+              What the private monitoring part watches is unknown now, which is
+              not safe. Run make private-overlay on the hub.

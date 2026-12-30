@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The hub loads validated Prometheus probes and rules from its private monitoring overlay; an alert warns when its loaded marker is absent.
 - The OrbStack update alert and provider guide name the guarded hub upgrade command.
 - A roadmap-only push runs the focused Remote Login sentence check instead of the full web console SSH test suite.
 - Making, listing and deleting a vCluster always names the host cluster that was checked, never another one that happens to be active; without a known host cluster nothing is deleted.

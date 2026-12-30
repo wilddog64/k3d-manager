@@ -74,6 +74,10 @@ function deploy_observability() {
     _info "[observability] ${_rules_applied} PrometheusRule file(s) applied from ${_rules_dir}/"
   fi
 
+  if ! observability_apply_private_overlay; then
+    _warn "[observability] Private monitoring overlay failed; bring-up continues"
+  fi
+
   if ( _kubectl get application shopping-cart-rules -n cicd >/dev/null 2>&1 ); then
     _kubectl delete application shopping-cart-rules -n cicd >/dev/null \
       && _info "[observability] Removed stale shopping-cart-rules ArgoCD Application"
@@ -90,6 +94,70 @@ function deploy_observability() {
   _observability_install_alertmanager_auth_proxy
   _observability_refresh_prometheus_auth_proxy
   _observability_assert_alertmanager_delivery "${_hub_context}"
+}
+
+function observability_apply_private_overlay() {
+  local _wasx=0 _status=0
+  case $- in *x*) _wasx=1; set +x ;; esac
+  _observability_load_private_overlay || _status=$?
+  (( _wasx )) && set -x
+  return "${_status}"
+}
+
+function _observability_load_private_overlay() {
+  local _overlay_dir="${K3DM_PRIVATE_OVERLAY_DIR:-${HOME}/.local/share/k3d-manager/overlay}/monitoring"
+  local _file _checked _failed=0 _i
+  local -a _files=() _documents=()
+
+  for _file in "${_overlay_dir}"/*.yaml; do
+    [[ -e "${_file}" || -L "${_file}" ]] || continue
+    if ! _checked=$(_observability_check_overlay_file "${_file}"); then
+      printf '%s: %s\n' "${_file##*/}" "${_checked}"
+      return 1
+    fi
+    _files+=("${_file##*/}")
+    _documents+=("${_checked}")
+  done
+
+  if (( ${#_files[@]} == 0 )); then
+    printf '%s\n' 'no private overlay'
+    return 0
+  fi
+
+  for (( _i = 0; _i < ${#_files[@]}; _i++ )); do
+    if printf '%s\n' "${_documents[${_i}]}" | _kubectl --context k3d-k3d-cluster apply -f - >/dev/null 2>&1; then
+      printf '%s applied\n' "${_files[${_i}]}"
+    else
+      printf '%s failed\n' "${_files[${_i}]}"
+      _failed=1
+    fi
+  done
+  return "${_failed}"
+}
+
+function _observability_check_overlay_file() {
+  local _file="$1" _json _reason
+  if [[ ! -f "${_file}" || -L "${_file}" ]]; then
+    printf '%s' 'not a normal file'
+    return 1
+  fi
+  if ! _json=$(yq eval-all -o=json -I=0 '[.]' "${_file}" 2>/dev/null); then
+    printf '%s' 'not YAML'
+    return 1
+  fi
+  _reason=$(printf '%s' "${_json}" | jq -er '
+      if type != "array" or length == 0 or any(.[]; . == null) then "empty"
+      elif any(.[]; (type != "object") or (.apiVersion != "monitoring.coreos.com/v1") or ((.kind != "Probe") and (.kind != "PrometheusRule"))) then "kind not allowed"
+      elif any(.[]; .metadata.namespace != "monitoring") then "wrong namespace"
+      elif any(.[]; .metadata.labels.release != "kube-prometheus-stack") then "label missing"
+      elif any(.[]; ((.metadata.name | type) != "string") or (.metadata.name == "")) then "name missing"
+      elif any(.[]; .kind == "Probe" and (((.spec.jobName | type) != "string") or (.spec.jobName == "") or (.spec.jobName | contains("blackbox")))) then "job name not allowed"
+      else "ok" end' 2>/dev/null) || _reason='not YAML'
+  if [[ "${_reason}" != 'ok' ]]; then
+    printf '%s' "${_reason}"
+    return 1
+  fi
+  printf '%s' "${_json}" | jq -r '.[] | tojson | "---\n" + .' 2>/dev/null
 }
 
 function _observability_apply_alertmanager_config() {
