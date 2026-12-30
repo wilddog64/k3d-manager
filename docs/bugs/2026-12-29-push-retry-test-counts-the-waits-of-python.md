@@ -1,12 +1,13 @@
 # The push retry test fails when Python itself waits for a child process
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged, no fix spec yet
 **Priority:** P3 (proposed; test only: a CI run can be red by chance, a new run repairs it)
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-29
 **Prior art:** not run — similarity search not available on the m4 (Keychain locked); search for the test name in `docs/bugs/` and `docs/issues/`: no hit
+**Triage:** patch → v1.52.1 (operator, 2026-12-30: "yes" to "Should I repair the two flaky tests in v1.52.1 too?")
+**Branch:** k3d-manager-v1.52.1
 
 ## What happened
 

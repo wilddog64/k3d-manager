@@ -1,12 +1,13 @@
 # The test "one slow inspect, then good answers" fails when the machine is busy
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged, no fix spec yet
 **Priority:** P3 (proposed; test only: a CI run can be red by chance, a new run repairs it)
 **Introduced by:** `f6700fb7` (v1.52.0)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-29
 **Prior art:** `docs/bugs/2026-12-29-push-retry-test-counts-the-waits-of-python.md` — the same day, the same kind (a result that depends on the speed of the machine), other test; similarity search not available on the m4 (Keychain locked)
+**Triage:** patch → v1.52.1 (operator, 2026-12-30: "yes" to "Should I repair the two flaky tests in v1.52.1 too?")
+**Branch:** k3d-manager-v1.52.1
 
 ## What happened
 
