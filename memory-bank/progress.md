@@ -683,3 +683,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 raptor-b part A: the operator approved RB-E1 to RB-E3; next two proofs in Cloudflare (operator, with steps from Claude), build in raptor v0.0.8.
 - 2026-12-30 Argo CD local address on the hub: the operator decided to remove it; spec rev 1 written. The sandbox runs on the hub too, so the relay for port 443 stays; the card with AC-E1 and AC-E2 is with the operator.
 - 2026-12-30 Argo CD local address: the operator approved AC-E1 and AC-E2; Luna builds it (slug argocd-local-address).
+- 2026-12-30 Agent start by role: claude-k3dm and claude-seccheck installed (security lead: ok), pull requests zshdotfiles #28 and claude-settings #19 wait for the operator's merge; t-rex v0.0.9 plan and an ideas row (move to another laptop) written.
