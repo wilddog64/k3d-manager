@@ -8,8 +8,8 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** intent approval — since 2026-12-30 (full spec, rev 3, at the end; the security lead reads it before the build)
-**Intent approved:** open
+**Waiting on:** review — since 2026-12-30 (full spec, rev 3, at the end; DH-E1 to DH-E3 approved; the security lead reads it before the build)
+**Intent approved:** operator, 2026-12-30
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 
 ## What happened
