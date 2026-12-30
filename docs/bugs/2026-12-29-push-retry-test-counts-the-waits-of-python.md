@@ -1,6 +1,7 @@
 # The push retry test fails when Python itself waits for a child process
 
-**Status:** OPEN — triaged, no fix spec yet
+**Status:** LANDED — `7e89fe52` on `k3d-manager-v1.52.1`, 2026-12-30 (Claude; the test passes; its new control is red with the old replacement of `time.sleep`)
+**Fix commit:** 7e89fe52
 **Priority:** P3 (proposed; test only: a CI run can be red by chance, a new run repairs it)
 **Introduced by:** unknown
 **Should have been caught by:** review

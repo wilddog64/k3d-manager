@@ -1,6 +1,7 @@
 # The test "one slow inspect, then good answers" fails when the machine is busy
 
-**Status:** OPEN — triaged, no fix spec yet
+**Status:** LANDED — `7e89fe52` on `k3d-manager-v1.52.1`, 2026-12-30 (Claude; 79 of 79 tests in the file pass; with a stand-in that starts 0.3 s slower the old tests fail 2 of 2, the new ones pass 2 of 2)
+**Fix commit:** 7e89fe52
 **Priority:** P3 (proposed; test only: a CI run can be red by chance, a new run repairs it)
 **Introduced by:** `f6700fb7` (v1.52.0)
 **Should have been caught by:** review
