@@ -5463,7 +5463,18 @@ def test_push_retries_and_stubs(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     sleep_calls = []
-    monkeypatch.setattr(time, "sleep", lambda s: sleep_calls.append(s))
+    real_sleep = time.sleep
+
+    def fake_sleep(seconds):
+        # subprocess waits for a slow child with the same function; those waits are not the program's.
+        if sys._getframe(1).f_globals.get("__name__") == "subprocess":
+            real_sleep(seconds)
+        else:
+            sleep_calls.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", fake_sleep)
+    real_run([sys.executable, "-c", "import time; time.sleep(0.1)"], check=True, timeout=10)
+    assert sleep_calls == []
 
     requests_received = []
     status_sequence = []

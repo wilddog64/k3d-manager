@@ -52,6 +52,7 @@ if args[:2] == ["container", "inspect"]:
     delays = plan.get("inspect_delays", [])
     delay = delays[min(count - 1, len(delays) - 1)] if delays else plan.get("inspect_sleep", 0)
     time.sleep(delay)
+    log("inspect ends")
     sys.exit(plan.get("inspect_rc", 0))
 if args[0] == "ps":
     if plan.get("sleep_until") and not Path(plan["sleep_until"]).exists() and "ps" in plan.get("sleep_ops", []):
@@ -82,6 +83,9 @@ if plan.get("late"):
     time.sleep(60)
 def gone():
     return not mine.exists()
+def answers_missing():
+    with open(home / "log") as f:
+        return sum(1 for line in f if json.loads(line)[0] == "inspect ends") < plan.get("until_answers", 0)
 def leave(code):
     if mine.exists():
         mine.unlink()
@@ -99,7 +103,8 @@ end = time.time() + plan.get("sleep", 0)
 flood = plan.get("flood")
 if flood:
     os.set_blocking(1, False)
-while time.time() < end:
+limit = time.time() + 30
+while time.time() < end or (answers_missing() and time.time() < limit):
     if gone():
         os._exit(plan.get("exit_when_removed", 0))
     if flood:
@@ -291,16 +296,16 @@ def test_docker_stops_answering_during_job(host):
 
 
 def test_one_slow_inspect_then_good_answers_passes(host):
-    host.plan(sleep=0.6, inspect_delays=[0.25, 0, 0])
-    result = host.run(health_interval=0.02, health_timeout=0.15)
+    host.plan(until_answers=2, inspect_delays=[60, 0, 0])
+    result = host.run(health_interval=0.02, health_timeout=1.5)
     assert result.short() == (0, "passed", "0", "ok")
     assert result.lines.count("remote-test: the M2 does not answer for this job, waiting") == 1
     assert len(host.calls("container")) >= 2
 
 
 def test_misses_reset_after_good_inspect(host):
-    host.plan(sleep=1.5, inspect_delays=[0.25, 0.25, 0, 0.25, 0.25, 0])
-    result = host.run(health_interval=0.02, health_timeout=0.15)
+    host.plan(until_answers=2, inspect_delays=[60, 60, 0, 60, 60, 0])
+    result = host.run(health_interval=0.02, health_timeout=1.5)
     assert result.short() == (0, "passed", "0", "ok")
     assert result.lines.count("remote-test: the M2 does not answer for this job, waiting") == 2, host.calls("container")
 
