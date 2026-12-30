@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (v1.43.15, the gate itself)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** build — since 2026-12-30 (first build checked, back once for corrections)
+**Waiting on:** review — since 2026-12-30 (built; Claude finished it, the security lead reads the diff)
 **Branch:** `k3d-manager-v1.52.1`
 **Approval:** operator, 2026-12-29: "yes" to "Shall I file this as a P2 bug and write the plan now, ahead of the t-rex work?"
 **Policy choice:** operator, 2026-12-29: "yes" to "Shall I plan it that way: B, with a short list that you approve first?" (B: documents and test data, and certain harmless program files, each listed by name)
@@ -135,6 +135,13 @@ Of the four specs of 2026-12-29 none would pass: with this first list each repai
 
 - The fixtures of the dispatch tests cannot use `standing approval`: their files are not on the list, rightly. They get a source instead: a helper writes a log with the code and a plain yes into the scratch HOME.
 - The real forms, counted in 25 logs of this day (structure only): a window answer is a row `type:user` **without** `origin` and `promptSource`; `sourceToolAssistantUUID` stands on the row, `tool_use_id` in `message.content[0]`, not in `toolUseResult`. A message sent while Claude worked is a row `type:attachment` **without** `origin`; `origin.kind`, `humanTurn` and `prompt` (a text or a list of blocks) stand inside `attachment`.
+
+- Claude finished the build after the worker had stopped three times with parts open. Stricter than the text above, found on the way:
+  - An answer in a window counts only when it is one of the offered answers, not an own text that begins with "Approve".
+  - The dispatcher lets the worker change every path in backticks of the Files section. So the code covers the same paths, not only the first column.
+  - An Acceptance block that cannot be read completely (a mapping in place of a list, a key twice, a stray line) is refused; before, such lines were left out in silence.
+  - A new question with the code without an answer cancels the older yes, also in another session. So the code is not repeated between the yes and the start.
+- Checked on 45 real logs (in memory, counts only): 415 of 415 plain answers found, none of 3,488 other answers counted. The false approval of 2026-12-28 is refused.
 
 ## Tests
 
