@@ -663,3 +663,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 09:10 two builds run (Luna): approval-gate, platform-ops-rotators. Dead hub: full spec rev 3 written after the security lead's review (failed counter corrected, receiver's clock, hub role check); intents DH-E1 to DH-E3 open. ai-stock child B (pack and send): spec rev 1, with the security lead. raptor-b: security design received, one decision for the operator (passkey for the promote).
 - 2026-12-30 operator: "approved" (DH-E1, DH-E2, DH-E3, dead hub). The build waits for the security lead's look at spec rev 3.
 - 2026-12-30 security lead: dead-hub spec ready (additions folded, build waits for approval-gate, same Makefile); ai-stock child B ready after additions (rev 2 written, its last read, a Fable review and the intents are open).
+- 2026-12-30 operator: "approved" (PB-E1, PB-E2, PB-E3, ai-stock backup part B). The build waits for the live store test ST-E2.
