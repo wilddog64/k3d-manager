@@ -7,8 +7,9 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** operator decision — since 2026-12-30 (the card)
-**Intent approved:** not yet
+**Waiting on:** dispatch — since 2026-12-30
+**Intent approval words:** "yes" to "Do you approve these two checks, AC-E1 and AC-E2, so that the build can start?" (checks-af6d071cd2)
+**Intent approved:** operator, 2026-12-30
 **Prior art:** exact slug and identifiers (`18443`, `argocd-browser-https-tls` with "expire"/"renew") searched, docs/bugs/2026-11-06-hostinger-refresh-skips-argocd-keycloak-browser-agents.md read: it brought this code, other cause; similarity search not run
 
 ## What happened

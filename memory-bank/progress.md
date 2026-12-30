@@ -682,3 +682,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 raptor-b rev 2: Opus 4.8 approved the design and part A; the card RB-E1 to RB-E3 is with the operator; two proofs in Cloudflare before the build.
 - 2026-12-30 raptor-b part A: the operator approved RB-E1 to RB-E3; next two proofs in Cloudflare (operator, with steps from Claude), build in raptor v0.0.8.
 - 2026-12-30 Argo CD local address on the hub: the operator decided to remove it; spec rev 1 written. The sandbox runs on the hub too, so the relay for port 443 stays; the card with AC-E1 and AC-E2 is with the operator.
+- 2026-12-30 Argo CD local address: the operator approved AC-E1 and AC-E2; Luna builds it (slug argocd-local-address).
