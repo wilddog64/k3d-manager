@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** spec — since 2026-12-27
+**Waiting on:** spec — since 2026-12-27 (design below, 2026-12-30)
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 
 ## What happened
@@ -38,3 +38,27 @@ There is no off-host check that notices the hub has stopped reporting, and nothi
 2. The hub stays up and answers its health check, but its alerts are blocked: something outside notices the silence and says so.
 
 The second one is the harder one: a health check alone passes there. Both are live checks; the operator approves the time.
+
+## Design for the spec (Claude, 2026-12-30)
+
+Base: the draft [`v1.50.0-hub-offsite-watch.md`](../plans/v1.50.0-hub-offsite-watch.md) with its child a (Hostinger), and the 21 findings in [`2026-12-10-hub-offsite-watch-neon-review.md`](../assets/2026-12-10-hub-offsite-watch-neon-review.md), which were never folded in. Child b (an agent whose program is missing) is a repair of its own and not part of this.
+
+Decided: operator, 2026-12-30, "sure" to "Is an e-mail after about 20 minutes and a text message after about 35 minutes right for a hub that is down?"
+
+| Case | Who notices | How |
+|---|---|---|
+| Hub off, asleep, or not reachable | Hostinger | probe of two public endpoints, as in child a (test 1) |
+| Hub answers, but its alerts do not get out | Hostinger | the signal below stops (test 2) |
+| Hostinger cannot read its secrets from the hub | Hostinger | state of its secret store, as in child a |
+
+The signal, a proposal:
+
+1. A rule on the hub is always firing, but only while the e-mails of Alertmanager go out (no new `alertmanager_notifications_failed_total` for e-mail). Alertmanager sends it to the webhook of the hub every few minutes. `Watchdog` fires always already, but goes to the receiver `null` (read on the hub, 2026-12-30).
+2. The webhook keeps only the time of the last one. One path without login answers 200 while it is fresh, else 503, and nothing more: no text, no time, no name.
+3. Hostinger probes this path as a third target with its own alert, so that "hub is dark" and "hub is silent" are two different messages.
+
+So the rules, Alertmanager and the way out to the webhook are proven each time, and the e-mail way by its error counter.
+
+Limits, to be said in the guide: Hostinger and hub both down; the mail account that both use is blocked; the webhook alone is down (reported as "silent", the text must say so).
+
+Open: is a path without login on the webhook acceptable (security lead); facts about Hostinger are from 2026-12-10 and must be read again by someone who may go there.
