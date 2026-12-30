@@ -1,6 +1,8 @@
 # The Window list of the agent dashboards mixes 1d, 7d and 30d with small versions
 
-**Status:** OPEN — fix in progress
+**Status:** LANDED — `352f0d23` on `k3d-manager-v1.52.1`, 2026-12-29 (Claude; 319 tests pass, the new assertions are red on the code before)
+**Fix commit:** 352f0d23
+**Waiting on:** live check — since 2026-12-29
 **Priority:** P3 (cosmetic: the order is wrong, every option still works)
 **Introduced by:** `210f4ea5`
 **Should have been caught by:** spec

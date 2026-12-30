@@ -1,6 +1,6 @@
 # Private monitoring overlay: the public half
 
-**Status:** SPEC rev 1 (Claude), 2026-12-29 — not dispatched, nothing live changed
+**Status:** LANDED — `7bb17417` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; Claude finished the tests and split the loader; 12 of 12 planted errors caught); nothing live changed, the live step needs the operator's own yes
 **Parent:** security track ([`docs/security/zero-trust.md`](../security/zero-trust.md)), no release slot; lands on `k3d-manager-v1.52.1`
 **Asked by:** operator, 2026-12-29; designed by the security agent and Claude
 **Intent approval words:** operator, 2026-12-29, directly in the session of the security agent: "approved"
