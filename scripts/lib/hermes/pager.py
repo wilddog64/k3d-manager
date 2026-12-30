@@ -72,15 +72,25 @@ def _transition(state, key, firing, down_text, up_text):
 
 
 def health_events(records, state):
-    """Return page texts for a dead webhook and for any other sensor stuck at unknown."""
+    """Return page texts for webhook failure/late health and other stuck sensors."""
     by_sensor = {item["sensor"]: item for item in records}
-    webhook_down = all(by_sensor.get(name, {}).get("status") == "unknown"
-                       for name in WEBHOOK_SENSORS)
+    both_unknown = all(by_sensor.get(name, {}).get("status") == "unknown" for name in WEBHOOK_SENSORS)
+    webhook_answers = any(by_sensor.get(name, {}).get("data", {}).get("webhook_answers") is True
+                          for name in WEBHOOK_SENSORS)
+    webhook_down = both_unknown and not webhook_answers
     cycles = _streak(state, "webhook", webhook_down)
     events = _transition(state, "webhook", cycles >= WEBHOOK_DOWN_CYCLES,
                          "Hermes: k3dm webhook DOWN (no health for 2 polls). "
                          "Try: make restart-webhook",
                          "Hermes: k3dm webhook recovered")
+    if both_unknown and webhook_answers:
+        late_cycles = _streak(state, "webhook-late", True)
+        events += _transition(state, "webhook-late", late_cycles >= SENSOR_UNKNOWN_CYCLES,
+                              "Hermes: k3dm webhook is up, but its health report is late, empty or not readable for 30+ min",
+                              "Hermes: k3dm webhook health report is back")
+    elif not both_unknown:
+        _streak(state, "webhook-late", False)
+        events += _transition(state, "webhook-late", False, "", "Hermes: k3dm webhook health report is back")
     for item in records:
         name = item["sensor"]
         if name in WEBHOOK_SENSORS:

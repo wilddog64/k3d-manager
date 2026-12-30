@@ -57,6 +57,35 @@ def test_r1_fires_only_when_both_webhook_sensors_unknown_sustained():
     assert [item["key"] for item in repairs.propose(inputs, current)] == ["r1"]
 
 
+def test_r1_requires_both_unknown_without_a_webhook_answer_and_withdraws_open_offer():
+    inputs = [record("eso", "unknown", data={"webhook_answers": False}),
+              record("data_layer", "unknown", data={})]
+    assert repairs._unknown_webhook(inputs)
+    inputs[0]["data"]["webhook_answers"] = True
+    assert not repairs._unknown_webhook(inputs)
+    assert not repairs._unknown_webhook([record("eso", "unknown", data={"webhook_answers": True}),
+                                         record("data_layer", "unknown")])
+    current = state()
+    down = [record("eso", "unknown"), record("data_layer", "unknown")]
+    repairs.propose(down, current)
+    offer = repairs.propose(down, current)[0]
+    up = [record("eso", "unknown", data={"webhook_answers": True}),
+          record("data_layer", "unknown", data={"webhook_answers": True})]
+    assert repairs.propose(up, current) == []
+    assert offer["action_id"] not in current["pending_repairs"]
+
+
+def test_a_webhook_answer_withdraws_only_the_webhook_offer():
+    current = state()
+    offer = repairs.propose(r2_records(), current)[0]
+    assert offer["key"] == "r2"
+    answered = {"webhook_answers": True}
+    unknown = [record("eso", "unknown", data=answered), record("data_layer", "unknown", data=answered),
+               record("reachability", "unknown"), record("node_pressure", "unknown")]
+    repairs.propose(unknown, current)
+    assert offer["action_id"] in current["pending_repairs"]
+
+
 def test_r2_fires_on_single_service_with_healthy_substrate():
     proposals = repairs.propose(r2_records(), state())
     assert proposals[0]["key"] == "r2"

@@ -69,7 +69,7 @@ holds, and `approve` takes a fresh sensor cycle before executing it.
 
 | Key | Repair | Preconditions | Exact local / scoped lever |
 |-----|--------|---------------|----------------------------|
-| R1 | Restart webhook | both webhook-backed sensors unavailable for two cycles | `make restart-webhook` |
+| R1 | Restart webhook | both webhook-backed sensors unavailable for two cycles, and the webhook gives no HTTP answer at `/` | `make restart-webhook` |
 | R2 | Kick zombie port-forward | one mapped public host fails while the substrate is healthy | `launchctl kickstart -k <known PF label>` |
 | R3 | Refresh Hostinger edge access | all public hosts fail for two cycles | `scripts/k3d-manager refresh_access_layer` (the public wrapper for `_hostinger_refresh_access_layer`; never `make refresh`) |
 | R4 | Re-run transient CI | CI is `timed_out`, `cancelled`, or `stuck`, with a run ID | `gh api ... rerun-failed-jobs` using the `k3dm-hermes-gh-token` PAT in `GH_TOKEN` |
@@ -258,7 +258,8 @@ The scheduled status check (`status_checks`, from `bin/cluster-status --json`) a
 | `data layer status source unavailable: {ExceptionClassName}` | Fetch/parsing raised an exception; only its class name is retained |
 
 The three `status source unavailable` rows keep that substring on purpose: R1 (`repairs._unknown_webhook`)
-reads it as "the webhook is down". The other three are a reachable webhook with no usable data-layer check.
+offers a restart only when both sensors are unavailable **and** the webhook also gives no HTTP answer at `/` (5 s). A webhook that
+answers, however late its health report is, is never called down and gets no restart offer.
 
 ### App-health aggregate/probe deltas
 
@@ -636,7 +637,8 @@ Slack and Alertmanager cannot: Alertmanager runs inside the cluster, and Hermes 
 
 | Event | Fires when | Recovery text |
 |-------|------------|---------------|
-| Webhook down | `eso` and `data_layer` both `unknown` for 2 consecutive polls (~10 min) | yes |
+| Webhook down | `eso` and `data_layer` both `unknown` for 2 consecutive polls (~10 min), and the webhook gives no HTTP answer at `/` | yes |
+| Webhook health report late | `eso` and `data_layer` both `unknown` for 6 consecutive polls (~30 min) while the webhook answers: `k3dm webhook is up, but its health report is late, empty or not readable`. Do not restart it; the webhook log names the slow part (`health report slow`) | yes |
 | Sensor stuck unknown | any other sensor `unknown` for 6 consecutive polls (~30 min); the text carries its evidence, e.g. `argocd ... credential rejected` | yes |
 | Poll job failing | the Hermes poll raises on 2 consecutive runs | yes |
 | Security | once per UTC hour, any **new** open critical/high CodeQL or Dependabot alert (read with `k3dm-hermes-audit-token`) | no |

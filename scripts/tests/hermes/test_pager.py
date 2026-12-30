@@ -81,6 +81,60 @@ def test_webhook_down_pages_once_after_two_polls_then_recovers():
     assert pager.health_events(all_healthy(), state) == []
 
 
+def webhook_late(answer=True):
+    return [record("eso", "unknown", "source unavailable", data={"webhook_answers": answer}),
+            record("data_layer", "unknown", "source unavailable", data={"webhook_answers": answer})]
+
+
+def test_webhook_late_page_and_recovery_are_independent_of_down_page():
+    state = {}
+    for _ in range(20):
+        events = pager.health_events(webhook_late(), state)
+        assert not any("DOWN" in event for event in events)
+        if _ == 5:
+            assert events == ["Hermes: k3dm webhook is up, but its health report is late, empty or not readable for 30+ min"]
+        else:
+            assert events == []
+    assert pager.health_events(all_healthy(), state) == ["Hermes: k3dm webhook health report is back"]
+    assert pager.health_events(all_healthy(), state) == []
+
+
+def test_webhook_down_late_transitions_and_missed_answer():
+    state = {}
+    assert pager.health_events(webhook_down(), state) == []
+    assert "DOWN" in pager.health_events(webhook_down(), state)[0]
+    assert pager.health_events(webhook_late(), state) == ["Hermes: k3dm webhook recovered"]
+    assert pager.health_events(webhook_late(False), state) == []
+    assert pager.health_events(webhook_late(), state) == []
+    assert pager.health_events(webhook_late(), state) == []
+    assert pager.health_events(webhook_down(), state) == []
+    assert "DOWN" in pager.health_events(webhook_down(), state)[0]
+    assert pager.health_events(all_healthy(), state) == ["Hermes: k3dm webhook recovered"]
+
+
+def test_open_late_page_survives_a_missed_answer_and_a_real_outage():
+    state = {}
+    for _ in range(6):
+        pager.health_events(webhook_late(), state)
+    assert pager.health_events(webhook_late(False), state) == []
+    for _ in range(8):
+        assert pager.health_events(webhook_late(), state) == []
+    assert pager.health_events(webhook_late(False), state) == []
+    events = pager.health_events(webhook_late(False), state)
+    assert len(events) == 1 and "DOWN" in events[0]
+    assert pager.health_events(all_healthy(), state) == [
+        "Hermes: k3dm webhook recovered", "Hermes: k3dm webhook health report is back"]
+
+
+def test_webhook_late_ends_only_when_sensor_is_known():
+    state = {}
+    for _ in range(6):
+        pager.health_events(webhook_late(), state)
+    mixed = webhook_late()
+    mixed[0] = record("eso", "healthy", "ok")
+    assert pager.health_events(mixed, state) == ["Hermes: k3dm webhook health report is back"]
+
+
 def test_other_sensor_unknown_pages_after_six_polls_with_evidence():
     stuck = [record("eso", "healthy", "ok"), record("data_layer", "healthy", "ok"),
              record("node_pressure", "healthy", "ok"),

@@ -149,6 +149,8 @@ def _unknown_webhook(records):
     data = _rec(records, "data_layer")
     return (_status(records, "eso") == "unknown" and
             _status(records, "data_layer") == "unknown" and
+            (eso or {}).get("data", {}).get("webhook_answers") is not True and
+            (data or {}).get("data", {}).get("webhook_answers") is not True and
             "source unavailable" in (eso or {}).get("evidence", "").lower() and
             "source unavailable" in (data or {}).get("evidence", "").lower())
 
@@ -565,7 +567,10 @@ def propose(records, state):
         ended = _expired(old) or _too_old(old)
         usable = bool(old.get("nonce")) and not ended and old.get("hermes_revision") == revision and \
             old.get("deploy_hub_revision", "") == _deploy_revision(old["key"])
-        if action_id not in current and usable and _reading_matches(old, records, state):
+        webhook_answered = old.get("key") == "r1" and any(
+            (_rec(records, name) or {}).get("data", {}).get("webhook_answers") is True
+            for name in ("eso", "data_layer"))
+        if action_id not in current and usable and not webhook_answered and _reading_matches(old, records, state):
             current[action_id] = dict(old, confirmed=False)
     state["pending_repairs"] = current
     return [offer for offer in current.values() if offer["confirmed"]]

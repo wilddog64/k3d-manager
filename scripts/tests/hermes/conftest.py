@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -102,6 +103,8 @@ def _hermes_scratch_home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
     monkeypatch.setenv("K3DM_HERMES_HEARTBEAT_MARKER", str(tmp_path / "heartbeat.timestamp"))
+    monkeypatch.setenv("K3DM_HERMES_WEBHOOK_HOST", "127.0.0.1:9")
+    assert os.environ["K3DM_HERMES_WEBHOOK_HOST"] == "127.0.0.1:9"
     monkeypatch.setenv("K3DM_HERMES_INVENTORY_ENABLED", "0")
     monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_ENABLED", "0")
     monkeypatch.setenv("K3DM_HERMES_URGENT_BUGS_ENABLED", "0")
