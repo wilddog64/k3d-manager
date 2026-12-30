@@ -8,7 +8,8 @@
 **Prior art:** docs/bugs/2026-09-23-alertmanager-null-root-route-silently-drops-warning-alerts.md — read by title, different cause
 **Triage:** patch → v1.52.1 (operator, 2026-12-29: "yes" to "Should the open-port alert go out after 30 seconds, and also to a Slack place that only you can read?")
 **Branch:** k3d-manager-v1.52.1
-**Intent approved:** operator, 2026-12-30 ("approved" to "Do you approve UA-E1 and UA-E2 for the urgent alert?")
+**Intent approved:** operator, 2026-12-30
+**Approval words:** "approved", to "Do you approve UA-E1 and UA-E2 for the urgent alert?"
 
 ## What happened
 
