@@ -396,6 +396,28 @@ JSON
   [ "$status" -eq 0 ]
 }
 
+@test "_argocd_browser_tls_is_fresh uses a ten-day OpenSSL check and requires readable files" {
+  local tls_dir="${BATS_TEST_TMPDIR}/freshness"
+  _run_command() { while [[ "$1" == --* ]]; do [[ "$1" == -- ]] && { shift; break; }; shift; done; "$@"; }
+  mkdir -p "${tls_dir}"
+  [[ "${tls_dir}" == "${BATS_TEST_TMPDIR}/freshness" ]]
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${tls_dir}/tls.key" \
+    -out "${tls_dir}/fullchain.crt" -days 20 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  run _argocd_browser_tls_is_fresh "${tls_dir}"
+  [ "$status" -eq 0 ]
+  openssl x509 -in "${tls_dir}/fullchain.crt" -checkend 864000 >/dev/null 2>&1
+  [ "$?" -eq 0 ]
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${tls_dir}/tls.key" \
+    -out "${tls_dir}/fullchain.crt" -days 5 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  run _argocd_browser_tls_is_fresh "${tls_dir}"
+  [ "$status" -ne 0 ]
+  run openssl x509 -in "${tls_dir}/fullchain.crt" -checkend 864000
+  [ "$status" -ne 0 ]
+  rm -f "${tls_dir}/fullchain.crt"
+  run _argocd_browser_tls_is_fresh "${tls_dir}"
+  [ "$status" -ne 0 ]
+}
+
 @test "_argocd_deploy_appproject fails when template missing" {
   local original_config="$ARGOCD_CONFIG_DIR"
   ARGOCD_CONFIG_DIR="$BATS_TEST_TMPDIR/argocd-empty"

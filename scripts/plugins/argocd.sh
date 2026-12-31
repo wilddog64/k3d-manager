@@ -145,6 +145,15 @@ function _argocd_browser_https_is_ready() {
    curl -sk --max-time 1 "$url" >/dev/null 2>&1
 }
 
+function _argocd_browser_tls_is_fresh() {
+   local material_dir="${1:-}"
+   local cert_file="${material_dir}/fullchain.crt"
+   local key_file="${material_dir}/tls.key"
+
+   [[ -n "${material_dir}" && -r "${cert_file}" && -s "${cert_file}" && -r "${key_file}" && -s "${key_file}" ]] || return 1
+   _run_command --quiet --soft -- openssl x509 -in "${cert_file}" -noout -checkend 864000 >/dev/null 2>&1
+}
+
 function _argocd_browser_tls_allowed_domains() {
    local host="${1:-}"
    local host_no_wildcard="${host#\*\.}"

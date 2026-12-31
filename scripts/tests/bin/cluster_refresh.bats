@@ -131,8 +131,10 @@
   call_log="${BATS_TEST_TMPDIR}/calls.log"
   [[ "${home_dir}" == "${BATS_TEST_TMPDIR}/home" ]]
   mkdir -p "${home_dir}/Library/LaunchAgents" "${state_dir}/bin" "${state_dir}/logs" "${state_dir}/argocd-browser-https-tls" "${stub_bin}"
-  printf 'fixture\n' > "${state_dir}/argocd-browser-https-tls/fullchain.crt"
-  printf 'fixture\n' > "${state_dir}/argocd-browser-https-tls/tls.key"
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${state_dir}/argocd-browser-https-tls/tls.key" \
+    -out "${state_dir}/argocd-browser-https-tls/fullchain.crt" -days 5 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  cp "${state_dir}/argocd-browser-https-tls/fullchain.crt" "${BATS_TEST_TMPDIR}/cert.before"
+  cp "${state_dir}/argocd-browser-https-tls/tls.key" "${BATS_TEST_TMPDIR}/key.before"
   : > "${call_log}"
   # Inert command stubs; fixture host m4-air.local, 2026-11-05.
   for command in socat curl kubectl launchctl sudo pkill; do
@@ -147,6 +149,8 @@ STUB
   [ -s "${block}" ]
   sed -n '/^_user_agent_install_if_missing()/,/^}/p' "${repo_root}/bin/cluster-refresh" > "${BATS_TEST_TMPDIR}/writer.sh"
   sed -n '/^_launchd_ensure()/,/^}/p' "${repo_root}/bin/cluster-refresh" >> "${BATS_TEST_TMPDIR}/writer.sh"
+  sed -n '/^_launchd_restart()/,/^}/p' "${repo_root}/bin/cluster-refresh" >> "${BATS_TEST_TMPDIR}/writer.sh"
+  sed -n '/^function _argocd_browser_tls_is_fresh()/,/^}/p' "${repo_root}/scripts/plugins/argocd.sh" >> "${BATS_TEST_TMPDIR}/writer.sh"
   run env HOME="${home_dir}" PATH="${stub_bin}:${PATH}" CALL_LOG="${call_log}" bash -c '
     set -euo pipefail
     [[ "$HOME" == "$1" ]]
@@ -156,7 +160,7 @@ STUB
     _ACG_STATE_DIR="$3"
     _info() { :; }
     _warn() { :; }
-    _argocd_issue_browser_tls_material() { return 1; }
+    _argocd_issue_browser_tls_material() { printf "%s\\n" "$1" >> "${BATS_TEST_TMPDIR}/issuer.log"; return 1; }
     _argocd_write_browser_https_wrapper() { : > "$1"; }
     _argocd_write_port_forward_wrapper() { : > "$1"; }
     source "$5"
@@ -164,7 +168,12 @@ STUB
     source "$4"
   ' bash "${home_dir}" "${stub_bin}" "${state_dir}" "${block}" "${BATS_TEST_TMPDIR}/writer.sh"
   [ "${status}" -eq 0 ]
-  [ "$(grep -c '^launchctl load ' "${call_log}")" -eq 3 ]
+  [ "$(grep -c '^launchctl load ' "${call_log}")" -eq 2 ]
+  cmp -s "${BATS_TEST_TMPDIR}/cert.before" "${state_dir}/argocd-browser-https-tls/fullchain.crt"
+  cmp -s "${BATS_TEST_TMPDIR}/key.before" "${state_dir}/argocd-browser-https-tls/tls.key"
+  grep -Fq "${state_dir}/argocd-browser-https-tls" "${BATS_TEST_TMPDIR}/issuer.log"
+  run grep -Fq 'argocd-https.plist' "${call_log}"
+  [ "$status" -ne 0 ]
   run grep -E '(^sudo |/Library/LaunchDaemons| system$)' "${call_log}"
   [ "${status}" -ne 0 ]
 }
@@ -180,8 +189,9 @@ STUB
   call_log="${BATS_TEST_TMPDIR}/calls.log"
   [[ "${home_dir}" == "${BATS_TEST_TMPDIR}/home" ]]
   mkdir -p "${home_dir}/Library/LaunchAgents" "${state_dir}/bin" "${state_dir}/logs" "${state_dir}/argocd-browser-https-tls" "${stub_bin}"
-  printf 'fixture\n' > "${state_dir}/argocd-browser-https-tls/fullchain.crt"
-  printf 'fixture\n' > "${state_dir}/argocd-browser-https-tls/tls.key"
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${state_dir}/argocd-browser-https-tls/tls.key" \
+    -out "${state_dir}/argocd-browser-https-tls/fullchain.crt" -days 20 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  cp "${state_dir}/argocd-browser-https-tls/fullchain.crt" "${BATS_TEST_TMPDIR}/fresh-cert.before"
   : > "${call_log}"
   for command in socat curl kubectl launchctl sudo; do
     cat > "${stub_bin}/${command}" <<'STUB'
@@ -192,6 +202,8 @@ STUB
   done
   sed -n '/^  # ── 5\./,/^  # ── 6\./p' "${repo_root}/bin/cluster-refresh" > "${block}"
   sed -n '/^_user_agent_install_if_missing()/,/^}/p' "${repo_root}/bin/cluster-refresh" > "${helpers}"
+  sed -n '/^_launchd_restart()/,/^}/p' "${repo_root}/bin/cluster-refresh" >> "${helpers}"
+  sed -n '/^function _argocd_browser_tls_is_fresh()/,/^}/p' "${repo_root}/scripts/plugins/argocd.sh" >> "${helpers}"
   sed -n '/^function _argocd_write_browser_https_wrapper()/,/^}/p' "${repo_root}/scripts/plugins/argocd.sh" >> "${helpers}"
   [ -s "${block}" ] && [ -s "${helpers}" ]
   run env HOME="${home_dir}" PATH="${stub_bin}:${PATH}" CALL_LOG="${call_log}" bash -c '
@@ -202,6 +214,7 @@ STUB
     done
     _ACG_STATE_DIR="$3"
     SCRIPT_DIR="$4/scripts"
+    _run_command() { shift 3; "$@"; }
     _info() { :; }
     _warn() { :; }
     _err() { printf "%s\n" "$*" >&2; return 1; }
@@ -212,6 +225,7 @@ STUB
     source "$6"
   ' bash "${home_dir}" "${stub_bin}" "${state_dir}" "${repo_root}" "${helpers}" "${block}"
   [ "${status}" -eq 0 ]
+  cmp -s "${BATS_TEST_TMPDIR}/fresh-cert.before" "${state_dir}/argocd-browser-https-tls/fullchain.crt"
   run python3 - "${home_dir}" "${state_dir}" "${call_log}" "${repo_root}" <<'PY'
 import pathlib, plistlib, sys
 home, state, log, repo = map(pathlib.Path, sys.argv[1:])
@@ -232,6 +246,11 @@ argocd = (state / 'bin/argocd-browser-https.sh').read_text()
 keycloak = (state / 'bin/keycloak-browser-http.sh').read_text()
 frontend = (state / 'bin/frontend-browser-http.sh').read_text()
 assert 'LOCAL_PORT=18443' in argocd and 'https://127.0.0.1:18443/healthz' in argocd
+# The sandbox listener answers on this Mac only; another address needs a security review.
+assert 'LOCAL_HOST=127.0.0.1\n' in argocd and ',bind=127.0.0.1,' in argocd
+for name in ('cluster-refresh', 'cluster-up'):
+    call = [x for x in (repo / 'bin' / name).read_text().splitlines() if '_argocd_write_browser_https_wrapper "' in x]
+    assert len(call) == 1 and '"$(command -v curl)" "127.0.0.1" "18443" "127.0.0.1" "8080"' in call[0]
 assert 'LOCAL_PORT=18080' in keycloak and 'http://keycloak.shopping-cart.local/health/ready' in keycloak
 assert '--address=127.0.0.3' in frontend and 'svc/frontend 18083:80' in frontend
 assert 'curl' not in frontend
@@ -241,5 +260,47 @@ def wrapper_body(path):
     return text.split('cat > "${_frontend_browser_wrapper}" <<FRONTEND_WRAPPER\n', 1)[1].split('\nFRONTEND_WRAPPER', 1)[0]
 assert wrapper_body(repo / 'bin/cluster-refresh') == wrapper_body(repo / 'bin/cluster-up')
 PY
-  [ "${status}" -eq 0 ]
+  [ "${status}" -eq 0 ] || { printf '%s\n' "${output}"; false; }
+}
+
+@test "cluster-refresh renews a near-expiry certificate and restarts its listener" {
+  local repo_root home_dir state_dir block helpers log
+  repo_root="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+  home_dir="${BATS_TEST_TMPDIR}/home"
+  state_dir="${BATS_TEST_TMPDIR}/state"
+  block="${BATS_TEST_TMPDIR}/browser-block.sh"
+  helpers="${BATS_TEST_TMPDIR}/helpers.sh"
+  log="${BATS_TEST_TMPDIR}/restart.log"
+  mkdir -p "${home_dir}/Library/LaunchAgents" "${state_dir}/bin" "${state_dir}/logs" "${state_dir}/argocd-browser-https-tls"
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${state_dir}/argocd-browser-https-tls/tls.key" \
+    -out "${state_dir}/argocd-browser-https-tls/fullchain.crt" -days 5 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  : > "${log}"
+  sed -n '/^  # ── 5\./,/^  # ── 6\./p' "${repo_root}/bin/cluster-refresh" > "${block}"
+  sed -n '/^_user_agent_install_if_missing()/,/^}/p' "${repo_root}/bin/cluster-refresh" > "${helpers}"
+  sed -n '/^_launchd_restart()/,/^}/p' "${repo_root}/bin/cluster-refresh" >> "${helpers}"
+  sed -n '/^function _argocd_browser_tls_is_fresh()/,/^}/p' "${repo_root}/scripts/plugins/argocd.sh" >> "${helpers}"
+  run env HOME="${home_dir}" PATH="${PATH}" RESTART_LOG="${log}" bash -c '
+    set -euo pipefail
+    [[ "$HOME" == "$1" ]]
+    _ACG_STATE_DIR="$2"
+    SCRIPT_DIR="$3/scripts"
+    _run_command() { shift 3; "$@"; }
+    _info() { :; }
+    _warn() { :; }
+    _argocd_issue_browser_tls_material() {
+      openssl req -x509 -newkey rsa:2048 -nodes -keyout "$1/tls.key" -out "$1/fullchain.crt" -days 20 -subj "/CN=fixture.invalid" >/dev/null 2>&1
+    }
+    _argocd_write_browser_https_wrapper() { : > "$1"; }
+    _argocd_write_port_forward_wrapper() { : > "$1"; }
+    source "$4"
+    _launchd_restart() { printf "%s\\n" "$*" >> "$RESTART_LOG"; }
+    _launchd_ensure() { printf "ensure %s\\n" "$*" >> "$RESTART_LOG"; }
+    source "$5"
+  ' bash "${home_dir}" "${state_dir}" "${repo_root}" "${helpers}" "${block}"
+  [ "$status" -eq 0 ]
+  openssl x509 -in "${state_dir}/argocd-browser-https-tls/fullchain.crt" -checkend 864000 >/dev/null 2>&1
+  [ "$?" -eq 0 ]
+  grep -Fq 'com.k3d-manager.browser.argocd-https' "${log}"
+  run grep -Fq 'ensure com.k3d-manager.browser.argocd-https' "${log}"
+  [ "$status" -ne 0 ]
 }

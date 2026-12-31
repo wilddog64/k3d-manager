@@ -581,47 +581,16 @@ function _hostinger_clear_matching_processes() {
   fi
 }
 
-# Prepare browser listener TLS, wrappers and plists while preserving later work on failure.
+# Refresh the Hostinger-owned Keycloak and frontend browser files.
 function _hostinger_refresh_browser_listener_files() {
   local _browser_error=0
-  local _argocd_browser_wrapper="${ARGOCD_BROWSER_LISTENER_WRAPPER:-${_ACG_STATE_DIR}/bin/argocd-browser-https.sh}"
-  local _argocd_browser_log="${ARGOCD_BROWSER_LISTENER_LOG:-${_ACG_STATE_DIR}/logs/argocd-browser-https.log}"
-  local _argocd_browser_tls_dir="${ARGOCD_BROWSER_TLS_DIR:-$(_acg_provider_state_dir k3s-hostinger)/argocd-browser-https-tls}"
-  local _argocd_browser_tls_cert="${ARGOCD_BROWSER_TLS_CERT_FILE:-${_argocd_browser_tls_dir}/fullchain.crt}"
-  local _argocd_browser_tls_key="${ARGOCD_BROWSER_TLS_KEY_FILE:-${_argocd_browser_tls_dir}/tls.key}"
-  local _argocd_browser_label="${ARGOCD_BROWSER_LISTENER_LABEL:-com.k3d-manager.browser.argocd-https}"
-  local _argocd_browser_plist="${ARGOCD_BROWSER_LISTENER_PLIST:-${HOME}/Library/LaunchAgents/${_argocd_browser_label}.plist}"
   local _keycloak_browser_label="com.k3d-manager.browser.keycloak-http"
   local _keycloak_browser_plist="${HOME}/Library/LaunchAgents/${_keycloak_browser_label}.plist"
   local _keycloak_browser_wrapper="${_ACG_STATE_DIR}/bin/keycloak-browser-http.sh"
   local _keycloak_browser_log="${_ACG_STATE_DIR}/logs/keycloak-browser-http.log"
   local _frontend_browser_wrapper="${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
   local _frontend_browser_log="${_ACG_STATE_DIR}/logs/frontend-browser-http.log"
-  if ! _hostinger_load_argocd_plugin; then
-    _warn "[k3s-hostinger] ArgoCD browser HTTPS listener: unable to load ArgoCD plugin"
-    _browser_error=1
-  else
-    if [[ ! -s "${_argocd_browser_tls_cert}" || ! -s "${_argocd_browser_tls_key}" ]]; then
-      local _argocd_browser_context
-      _argocd_browser_context="$(_run_command --quiet --soft -- kubectl config current-context 2>/dev/null)" || _argocd_browser_context=""
-      if [[ "${_argocd_browser_context}" != "k3d-k3d-cluster" ]]; then
-        _warn "[k3s-hostinger] ArgoCD browser HTTPS listener: skipping TLS issuance for current context ${_argocd_browser_context:-<unavailable>}"
-      elif ! ( _argocd_issue_browser_tls_material "${_argocd_browser_tls_dir}" ); then
-        _warn "[k3s-hostinger] ArgoCD browser HTTPS listener: failed to issue TLS material"
-      fi
-    fi
-    if ! ( _argocd_write_browser_https_wrapper \
-      "${_argocd_browser_wrapper}" "${_argocd_browser_log}" "$(command -v socat 2>/dev/null || true)" \
-      "$(command -v curl 2>/dev/null || true)" "127.0.0.1" "18443" "127.0.0.1" "8080" \
-      "${_argocd_browser_tls_cert}" "${_argocd_browser_tls_key}" "https://127.0.0.1:18443/healthz" ); then
-      _warn "[k3s-hostinger] ArgoCD browser HTTPS listener: failed to write wrapper"
-      _browser_error=1
-    fi
-    if ! _hostinger_write_frontend_browser_plist "${_argocd_browser_plist}" "${_argocd_browser_wrapper}" "${_argocd_browser_log}" "${_argocd_browser_label}"; then
-      _warn "[k3s-hostinger] ${_argocd_browser_label}: failed to write plist"
-      _browser_error=1
-    fi
-  fi
+
   mkdir -p "$(dirname "${_keycloak_browser_wrapper}")" "$(dirname "${_keycloak_browser_log}")"
   if ! _hostinger_load_argocd_plugin || ! ( _argocd_write_port_forward_wrapper \
     "${_keycloak_browser_wrapper}" "${_keycloak_browser_log}" "$(command -v kubectl 2>/dev/null || true)" \
@@ -669,8 +638,6 @@ function _hostinger_refresh_access_layer() {
   local _kc_pf_plist="${HOME}/Library/LaunchAgents/${_kc_pf_label}.plist"
   local _kc_pf_log="${_ACG_STATE_DIR}/logs/keycloak-pf.log"
   local _kc_pf_wrapper="${_ACG_STATE_DIR}/bin/keycloak-port-forward.sh"
-  local _argocd_browser_label="${ARGOCD_BROWSER_LISTENER_LABEL:-com.k3d-manager.browser.argocd-https}"
-  local _argocd_browser_plist="${ARGOCD_BROWSER_LISTENER_PLIST:-${HOME}/Library/LaunchAgents/${_argocd_browser_label}.plist}"
   local _keycloak_browser_label="com.k3d-manager.browser.keycloak-http"
   local _keycloak_browser_plist="${HOME}/Library/LaunchAgents/${_keycloak_browser_label}.plist"
   local _frontend_browser_wrapper="${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
@@ -770,7 +737,6 @@ PLIST
     "${_kc_pf_label}" \
     "${_kc_pf_plist}" \
     user
-  _hostinger_restart_browser_agent "${_argocd_browser_label}" "${_argocd_browser_plist}" || _browser_error=1
   _hostinger_restart_cloudflared
   _hostinger_restart_browser_agent "${_keycloak_browser_label}" "${_keycloak_browser_plist}" || _browser_error=1
   local _frontend_browser_plist="${HOME}/Library/LaunchAgents/com.k3d-manager.browser.hostinger-frontend-http.plist"

@@ -494,15 +494,27 @@ PLIST
   _argocd_browser_log="${ARGOCD_BROWSER_LISTENER_LOG:-${_ACG_STATE_DIR}/logs/argocd-browser-https.log}"
   _argocd_browser_label="${ARGOCD_BROWSER_LISTENER_LABEL:-com.k3d-manager.browser.argocd-https}"
   _argocd_browser_plist="${ARGOCD_BROWSER_LISTENER_PLIST:-${HOME}/Library/LaunchAgents/${_argocd_browser_label}.plist}"
-  if [[ ! -s "${_argocd_browser_tls_cert}" || ! -s "${_argocd_browser_tls_key}" ]]; then
-    _info "[acg-refresh] argocd-browser-https TLS material missing — re-issuing from Vault PKI..."
-    _argocd_issue_browser_tls_material "${_argocd_browser_tls_dir}" \
-      || _warn "[acg-refresh] failed to re-issue argocd-browser TLS material — listener will not start"
+  _argocd_browser_tls_renewed=0
+  _argocd_browser_tls_renewal_failed=0
+  if ! _argocd_browser_tls_is_fresh "${_argocd_browser_tls_dir}"; then
+    _info "[acg-refresh] argocd-browser-https TLS material missing or expiring — re-issuing from Vault PKI..."
+    if _argocd_issue_browser_tls_material "${_argocd_browser_tls_dir}"; then
+      _argocd_browser_tls_renewed=1
+    else
+      _warn "[acg-refresh] failed to re-issue argocd-browser TLS material — keeping existing listener and continuing refresh"
+      _argocd_browser_tls_renewal_failed=1
+    fi
   fi
-  _info "[acg-refresh] regenerating argocd-browser-https wrapper..."
-  _argocd_write_browser_https_wrapper "${_argocd_browser_wrapper}" "${_argocd_browser_log}" "$(command -v socat)" "$(command -v curl)" "127.0.0.1" "18443" "127.0.0.1" "8080" "${_argocd_browser_tls_cert}" "${_argocd_browser_tls_key}" "https://127.0.0.1:18443/healthz"
-  _user_agent_install_if_missing "${_argocd_browser_label}" "${_argocd_browser_wrapper}" "${_argocd_browser_log}" "${_argocd_browser_plist}"
-  _launchd_ensure "${_argocd_browser_label}" "${_argocd_browser_plist}" user
+  if [[ "${_argocd_browser_tls_renewal_failed}" -eq 0 ]]; then
+    _info "[acg-refresh] regenerating argocd-browser-https wrapper..."
+    _argocd_write_browser_https_wrapper "${_argocd_browser_wrapper}" "${_argocd_browser_log}" "$(command -v socat)" "$(command -v curl)" "127.0.0.1" "18443" "127.0.0.1" "8080" "${_argocd_browser_tls_cert}" "${_argocd_browser_tls_key}" "https://127.0.0.1:18443/healthz"
+    _user_agent_install_if_missing "${_argocd_browser_label}" "${_argocd_browser_wrapper}" "${_argocd_browser_log}" "${_argocd_browser_plist}"
+    if [[ "${_argocd_browser_tls_renewed}" -eq 1 ]]; then
+      _launchd_restart "${_argocd_browser_label}" "${_argocd_browser_plist}" user
+    else
+      _launchd_ensure "${_argocd_browser_label}" "${_argocd_browser_plist}" user
+    fi
+  fi
 
   _keycloak_browser_label="com.k3d-manager.browser.keycloak-http"
   _keycloak_browser_plist="${KEYCLOAK_BROWSER_LISTENER_PLIST:-${HOME}/Library/LaunchAgents/${_keycloak_browser_label}.plist}"

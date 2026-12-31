@@ -893,8 +893,51 @@ JSON
   [[ "${output}" == *'k3d-manager/expires-at: "2026-08-21T23:00:00Z"'* ]]
 }
 
-@test "_hostinger_refresh_access_layer restarts argocd port-forward before cloudflared" {
+setup_hostinger_browser_correction() {
+  local real_home="${HOME}"
+  HOME="${BATS_TEST_TMPDIR}/home"
+  [ "${HOME}" != "${real_home}" ]
+  [[ "${HOME}" == "${BATS_TEST_TMPDIR}/"* ]]
+  _ACG_STATE_DIR="${BATS_TEST_TMPDIR}/state"
+  _HOSTINGER_KUBE_CONTEXT="ubuntu-hostinger"
+  SCRIPT_DIR="${BATS_TEST_TMPDIR}/scripts"
+  ARGOCD_BROWSER_TLS_DIR="${_ACG_STATE_DIR}/tls"
+  ARGOCD_BROWSER_TLS_CERT_FILE="${ARGOCD_BROWSER_TLS_DIR}/fullchain.crt"
+  ARGOCD_BROWSER_TLS_KEY_FILE="${ARGOCD_BROWSER_TLS_DIR}/tls.key"
+  mkdir -p "${HOME}/Library/LaunchAgents" "${_ACG_STATE_DIR}/bin" "${_ACG_STATE_DIR}/logs" "${SCRIPT_DIR}/lib" "${SCRIPT_DIR}/plugins" "${SCRIPT_DIR}/etc/hostinger"
+  cp "${REPO_ROOT}/scripts/lib/provider.sh" "${SCRIPT_DIR}/lib/provider.sh"
+  cp "${REPO_ROOT}/scripts/lib/hub_host_ip.sh" "${SCRIPT_DIR}/lib/hub_host_ip.sh"
+  : > "${SCRIPT_DIR}/plugins/shopping_cart.sh"
+  : > "${SCRIPT_DIR}/etc/hostinger/vars.sh"
+  source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"
+  uname() { printf '%s\n' Darwin; }
+  kubectl() {
+    if [[ "$*" == 'config current-context' ]]; then printf '%s\n' "${fixture_context}"; return 0; fi
+    return 1
+  }
+  _info() { :; }
+  _warn() { printf '%s\n' "$*" >> "${BATS_TEST_TMPDIR}/warnings.log"; }
+  _run_command() { [[ "$*" == '--quiet --soft -- kubectl config current-context' ]] && kubectl config current-context; }
+  _hostinger_load_argocd_plugin() { :; }
+  _hostinger_write_argocd_port_forward_wrapper() { :; }
+  _hostinger_write_keycloak_port_forward_wrapper() { :; }
+  _hostinger_write_frontend_browser_wrapper() { printf 'frontend wrapper\n' > "$1"; }
+  _hostinger_write_monitoring_port_forward_plist() { :; }
+  _hostinger_clear_matching_processes() { :; }
+  _hostinger_clear_port_listeners() { :; }
+  _hostinger_restart_launchd() { printf '%s %s %s\n' "$1" "$2" "$3" >> "${BATS_TEST_TMPDIR}/restart.log"; }
+  _hostinger_restart_cloudflared() { printf '%s\n' restarted >> "${BATS_TEST_TMPDIR}/cloudflared.log"; }
+  _argocd_issue_browser_tls_material() { printf '%s\n' "$1" >> "${BATS_TEST_TMPDIR}/issuer.log"; }
+  _argocd_write_browser_https_wrapper() { : > "$1"; }
+  _argocd_write_port_forward_wrapper() { printf 'keycloak wrapper\n' > "$1"; }
+  fixture_context=k3d-k3d-cluster
+}
+
+@test "_hostinger_refresh_access_layer refreshes Hostinger listeners without touching sandbox ArgoCD" {
   local _real_home="${HOME}"
+  local _sandbox_tls="${BATS_TEST_TMPDIR}/state/k3s-hostinger/argocd-browser-https-tls"
+  local _sandbox_wrapper="${BATS_TEST_TMPDIR}/state/bin/argocd-browser-https.sh"
+  local _sandbox_plist="${BATS_TEST_TMPDIR}/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist"
   HOME="${BATS_TEST_TMPDIR}"
   [ "${HOME}" != "${_real_home}" ]
   _ACG_STATE_DIR="${BATS_TEST_TMPDIR}/state"
@@ -914,6 +957,11 @@ JSON
   printf '#!/usr/bin/env bash\nexit 0\n' > "${_ACG_STATE_DIR}/bin/keycloak-port-forward.sh"
   chmod +x "${_ACG_STATE_DIR}/bin/argocd-port-forward.sh"
   chmod +x "${_ACG_STATE_DIR}/bin/keycloak-port-forward.sh"
+  mkdir -p "${_sandbox_tls}" "$(dirname "${_sandbox_plist}")"
+  printf 'sandbox cert\n' > "${_sandbox_tls}/fullchain.crt"
+  printf 'sandbox key\n' > "${_sandbox_tls}/tls.key"
+  printf 'sandbox wrapper\n' > "${_sandbox_wrapper}"
+  printf 'sandbox plist\n' > "${_sandbox_plist}"
   : > "${HOME}/Library/LaunchAgents/com.k3d-manager.cloudflare-tunnel.plist"
   cat > "${SCRIPT_DIR}/etc/launchd/com.k3d-manager.vault-port-forward.plist.tmpl" <<'EOF'
 {{KUBECTL_PATH}}
@@ -1011,16 +1059,6 @@ EOF
   source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"
   source "${SCRIPT_DIR}/lib/port_forward_wrapper.sh"
   _hostinger_load_argocd_plugin() { :; }
-  _argocd_issue_browser_tls_material() {
-    mkdir -p "$1"
-    printf 'issued cert\n' > "${1}/fullchain.crt"
-    printf 'issued key\n' > "${1}/tls.key"
-  }
-  _argocd_write_browser_https_wrapper() {
-    mkdir -p "$(dirname "$1")"
-    printf '#!/usr/bin/env bash\n# bind %s:%s cert %s key %s\n' "$5" "$6" "$9" "${10}" > "$1"
-    chmod 700 "$1"
-  }
   _run_command() {
     if [[ "$*" == '--quiet --soft -- kubectl config current-context' ]]; then
       kubectl config current-context
@@ -1033,17 +1071,11 @@ EOF
 
   run grep -Fq -- 'still in use — clearing stale listener' "${_ACG_STATE_DIR}/bin/argocd-port-forward.sh"
   [ "$status" -eq 0 ]
-  run test -x "${_ACG_STATE_DIR}/bin/argocd-browser-https.sh"
-  [ "$status" -eq 0 ]
+  [ "$(cat "${_sandbox_tls}/fullchain.crt")" = 'sandbox cert' ]
+  [ "$(cat "${_sandbox_tls}/tls.key")" = 'sandbox key' ]
+  [ "$(cat "${_sandbox_wrapper}")" = 'sandbox wrapper' ]
+  [ "$(cat "${_sandbox_plist}")" = 'sandbox plist' ]
   run test -x "${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
-  [ "$status" -eq 0 ]
-  [ -s "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/fullchain.crt" ]
-  [ -s "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/tls.key" ]
-  run grep -F 'bind 127.0.0.1:18443' "${_ACG_STATE_DIR}/bin/argocd-browser-https.sh"
-  [ "$status" -eq 0 ]
-  run grep -F "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/fullchain.crt" "${_ACG_STATE_DIR}/bin/argocd-browser-https.sh"
-  [ "$status" -eq 0 ]
-  run grep -F "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/tls.key" "${_ACG_STATE_DIR}/bin/argocd-browser-https.sh"
   [ "$status" -eq 0 ]
   run grep -F -- 'svc/istio-ingressgateway' "${_ACG_STATE_DIR}/bin/keycloak-browser-http.sh"
   [ "$status" -eq 0 ]
@@ -1059,11 +1091,7 @@ EOF
   [ "$status" -eq 0 ]
   run grep -F -- 'http://keycloak.shopping-cart.local/health/ready' "${_ACG_STATE_DIR}/bin/keycloak-browser-http.sh"
   [ "$status" -eq 0 ]
-  run python3 -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1], "rb")); assert d["Label"] == sys.argv[2]; assert d["ProgramArguments"][-1] and __import__("os").path.isfile(d["ProgramArguments"][-1])' "${HOME}/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist" com.k3d-manager.browser.argocd-https
-  [ "$status" -eq 0 ]
   run python3 -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1], "rb")); assert d["Label"] == sys.argv[2]; assert __import__("os").path.isfile(d["ProgramArguments"][-1])' "${HOME}/Library/LaunchAgents/com.k3d-manager.browser.keycloak-http.plist" com.k3d-manager.browser.keycloak-http
-  [ "$status" -eq 0 ]
-  run python3 -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1], "rb")); assert "UserName" not in d' "${HOME}/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist"
   [ "$status" -eq 0 ]
   run python3 -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1], "rb")); assert "UserName" not in d' "${HOME}/Library/LaunchAgents/com.k3d-manager.browser.keycloak-http.plist"
   [ "$status" -eq 0 ]
@@ -1137,28 +1165,24 @@ EOF
   [[ "${output}" == *"com.k3d-manager.argocd-port-forward"* ]]
   [[ "${output}" == *"com.k3d-manager.keycloak-port-forward"* ]]
   [[ "${output}" == *"com.k3d-manager.cloudflare-tunnel"* ]]
-  [[ "${output}" == *"com.k3d-manager.browser.argocd-https ${HOME}/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist user"* ]]
+  local argocd_pf_line cloudflare_line
+  argocd_pf_line="$(grep -nF "com.k3d-manager.argocd-port-forward " "${BATS_TEST_TMPDIR}/restart.log" | cut -d: -f1)"
+  cloudflare_line="$(grep -nF "com.k3d-manager.cloudflare-tunnel " "${BATS_TEST_TMPDIR}/restart.log" | cut -d: -f1)"
+  [ "${argocd_pf_line}" -lt "${cloudflare_line}" ]
   [[ "${output}" == *"com.k3d-manager.browser.keycloak-http ${HOME}/Library/LaunchAgents/com.k3d-manager.browser.keycloak-http.plist user"* ]]
   [[ "${output}" == *"com.k3d-manager.browser.hostinger-frontend-http ${HOME}/Library/LaunchAgents/com.k3d-manager.browser.hostinger-frontend-http.plist user"* ]]
-  local browser_line cloudflare_line
-  browser_line="$(grep -nF "com.k3d-manager.browser.argocd-https " "${BATS_TEST_TMPDIR}/restart.log" | cut -d: -f1)"
-  cloudflare_line="$(grep -nF "com.k3d-manager.cloudflare-tunnel " "${BATS_TEST_TMPDIR}/restart.log" | cut -d: -f1)"
-  [ "${browser_line}" -lt "${cloudflare_line}" ]
   [[ "${output}" == *"com.k3d-manager.vault-port-forward"* ]]
+  run grep -Fq 'com.k3d-manager.browser.argocd-https' "${BATS_TEST_TMPDIR}/restart.log"
+  [ "$status" -ne 0 ]
 
-  cp "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/fullchain.crt" "${BATS_TEST_TMPDIR}/cert.before"
-  cp "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/tls.key" "${BATS_TEST_TMPDIR}/key.before"
-  _argocd_issue_browser_tls_material() { printf '%s\n' called >> "${BATS_TEST_TMPDIR}/issuer.log"; exit 1; }
+  _argocd_issue_browser_tls_material() { printf '%s\n' called >> "${BATS_TEST_TMPDIR}/issuer.log"; return 1; }
   run _hostinger_refresh_access_layer
   [ "$status" -eq 0 ]
   [ ! -e "${BATS_TEST_TMPDIR}/issuer.log" ]
-  cmp -s "${BATS_TEST_TMPDIR}/cert.before" "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/fullchain.crt"
-  cmp -s "${BATS_TEST_TMPDIR}/key.before" "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/tls.key"
-
-  rm -f "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/fullchain.crt" "${_ACG_STATE_DIR}/k3s-hostinger/argocd-browser-https-tls/tls.key"
-  run _hostinger_refresh_access_layer
-  [ "$status" -eq 0 ]
-  grep -Fq 'ArgoCD browser HTTPS listener: failed to issue TLS material' "${BATS_TEST_TMPDIR}/warnings.log"
+  [ "$(cat "${_sandbox_tls}/fullchain.crt")" = 'sandbox cert' ]
+  [ "$(cat "${_sandbox_tls}/tls.key")" = 'sandbox key' ]
+  [ "$(cat "${_sandbox_wrapper}")" = 'sandbox wrapper' ]
+  [ "$(cat "${_sandbox_plist}")" = 'sandbox plist' ]
   grep -Fq 'com.k3d-manager.cloudflare-tunnel' "${BATS_TEST_TMPDIR}/restart.log"
 
   _hostinger_write_frontend_browser_plist() {
@@ -1175,81 +1199,48 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-setup_hostinger_browser_correction() {
-  local real_home="${HOME}"
-  HOME="${BATS_TEST_TMPDIR}/home"
-  [ "${HOME}" != "${real_home}" ]
-  [[ "${HOME}" == "${BATS_TEST_TMPDIR}/"* ]]
-  _ACG_STATE_DIR="${BATS_TEST_TMPDIR}/state"
-  SCRIPT_DIR="${BATS_TEST_TMPDIR}/scripts"
-  ARGOCD_BROWSER_TLS_DIR="${_ACG_STATE_DIR}/tls"
-  ARGOCD_BROWSER_TLS_CERT_FILE="${ARGOCD_BROWSER_TLS_DIR}/fullchain.crt"
-  ARGOCD_BROWSER_TLS_KEY_FILE="${ARGOCD_BROWSER_TLS_DIR}/tls.key"
-  mkdir -p "${HOME}/Library/LaunchAgents" "${_ACG_STATE_DIR}/bin" "${_ACG_STATE_DIR}/logs" "${SCRIPT_DIR}/lib" "${SCRIPT_DIR}/plugins" "${SCRIPT_DIR}/etc/hostinger"
-  cp "${REPO_ROOT}/scripts/lib/provider.sh" "${SCRIPT_DIR}/lib/provider.sh"
-  cp "${REPO_ROOT}/scripts/lib/hub_host_ip.sh" "${SCRIPT_DIR}/lib/hub_host_ip.sh"
-  : > "${SCRIPT_DIR}/plugins/shopping_cart.sh"
-  : > "${SCRIPT_DIR}/etc/hostinger/vars.sh"
-  source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"
-  uname() { printf '%s\n' Darwin; }
-  # Hub current-context captured on m5-air.local, 2026-11-05; alternate contexts are synthetic.
-  kubectl() {
-    if [[ "$*" == 'config current-context' ]]; then
-      printf '%s\n' "${fixture_context}"
-      return 0
-    fi
-    return 1
-  }
-  _info() { :; }
-  _warn() { printf '%s\n' "$*" >> "${BATS_TEST_TMPDIR}/warnings.log"; }
-  _run_command() {
-    [[ "$*" == '--quiet --soft -- kubectl config current-context' ]] || return 1
-    kubectl config current-context
-  }
-  _hostinger_load_argocd_plugin() { :; }
-  _hostinger_write_argocd_port_forward_wrapper() { :; }
-  _hostinger_write_keycloak_port_forward_wrapper() { :; }
-  _hostinger_write_frontend_browser_wrapper() { : > "$1"; }
-  _hostinger_write_monitoring_port_forward_plist() { :; }
-  _hostinger_clear_matching_processes() { :; }
-  _hostinger_clear_port_listeners() { :; }
-  _hostinger_restart_launchd() { :; }
-  _hostinger_restart_cloudflared() { printf '%s\n' restarted >> "${BATS_TEST_TMPDIR}/cloudflared.log"; }
-  _argocd_issue_browser_tls_material() { printf '%s\n' "$1" >> "${BATS_TEST_TMPDIR}/issuer.log"; }
-  _argocd_write_browser_https_wrapper() { : > "$1"; }
-  _argocd_write_port_forward_wrapper() { : > "$1"; }
-  fixture_context=k3d-k3d-cluster
+@test "Hostinger refresh does not ask Vault for or write ArgoCD browser listener material" {
+  setup_hostinger_browser_correction
+  local cert="${ARGOCD_BROWSER_TLS_DIR}/fullchain.crt"
+  local key="${ARGOCD_BROWSER_TLS_DIR}/tls.key"
+  local wrapper="${_ACG_STATE_DIR}/bin/argocd-browser-https.sh"
+  local plist="${HOME}/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist"
+  mkdir -p "${ARGOCD_BROWSER_TLS_DIR}" "$(dirname "${wrapper}")"
+  printf 'cert sentinel\n' > "${cert}"
+  printf 'key sentinel\n' > "${key}"
+  printf 'wrapper sentinel\n' > "${wrapper}"
+  printf 'plist sentinel\n' > "${plist}"
+  run _hostinger_refresh_access_layer
+  [ "$status" -eq 0 ]
+  [ ! -e "${BATS_TEST_TMPDIR}/issuer.log" ]
+  [ "$(cat "${cert}")" = 'cert sentinel' ]
+  [ "$(cat "${key}")" = 'key sentinel' ]
+  [ "$(cat "${wrapper}")" = 'wrapper sentinel' ]
+  [ "$(cat "${plist}")" = 'plist sentinel' ]
+  run grep -Fq 'com.k3d-manager.browser.argocd-https' "${BATS_TEST_TMPDIR}/restart.log"
+  [ "$status" -ne 0 ]
+  [ -s "${BATS_TEST_TMPDIR}/cloudflared.log" ]
 }
 
-@test "correction: TLS issuance requires the hub context" {
+@test "correction: Hostinger refresh never asks Vault for ArgoCD TLS in either context" {
   setup_hostinger_browser_correction
   fixture_context=ubuntu-hostinger
   run _hostinger_refresh_access_layer
   [ "$status" -eq 0 ]
   [ ! -e "${BATS_TEST_TMPDIR}/issuer.log" ]
-  grep -Fq 'ArgoCD browser HTTPS listener' "${BATS_TEST_TMPDIR}/warnings.log"
-  grep -Fq 'ubuntu-hostinger' "${BATS_TEST_TMPDIR}/warnings.log"
   fixture_context=k3d-k3d-cluster
   run _hostinger_refresh_access_layer
   [ "$status" -eq 0 ]
-  [ "$(cat "${BATS_TEST_TMPDIR}/issuer.log")" = "${ARGOCD_BROWSER_TLS_DIR}" ]
-}
-
-@test "correction: exiting TLS issuer still permits cloudflared restart" {
-  setup_hostinger_browser_correction
-  _argocd_issue_browser_tls_material() { exit 1; }
-  run _hostinger_refresh_access_layer
-  [ "$status" -eq 0 ]
-  grep -Fq 'ArgoCD browser HTTPS listener' "${BATS_TEST_TMPDIR}/warnings.log"
+  [ ! -e "${BATS_TEST_TMPDIR}/issuer.log" ]
   [ -s "${BATS_TEST_TMPDIR}/cloudflared.log" ]
 }
 
-@test "correction: exiting ArgoCD browser wrapper writer still permits cloudflared restart" {
+@test "correction: a failed ArgoCD wrapper writer cannot stop Hostinger refresh" {
   setup_hostinger_browser_correction
-  _argocd_write_browser_https_wrapper() { exit 1; }
+  _argocd_write_browser_https_wrapper() { return 1; }
   run _hostinger_refresh_access_layer
-  [ "$status" -ne 0 ]
-  grep -Fq 'ArgoCD browser HTTPS listener' "${BATS_TEST_TMPDIR}/warnings.log"
+  [ "$status" -eq 0 ]
+  [ ! -e "${BATS_TEST_TMPDIR}/issuer.log" ]
   [ -s "${BATS_TEST_TMPDIR}/cloudflared.log" ]
 }
 
