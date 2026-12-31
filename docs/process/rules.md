@@ -320,6 +320,13 @@ a tool or cache that Git ignores, a build file, a scheduled job), the list also 
 rights. The writer alone does not show the risk: a write inside a sandbox looks harmless until the file runs outside
 it, later, with the operator's rights. Precedent: an ignored tool in a worker's clone, run by the verifier's tests. The
 idea came from a reader's comment on an article.
+**It also starts without a shared contract (operator, 2026-12-31, on advice of the security lead).** A spec that adds or
+changes anything executable that runs outside the context that wrote it (a git hook, a tool or cache that Git ignores, a
+build or CI file, a scheduled job) carries this list, also if no listed contract changes.
+**Higher rights need more than a list.** When the thing is written in one context and runs in another with higher rights
+(sandbox to host, worker to verifier, CI to operator), the spec has a `must_not` that this cannot be abused, or names the
+mechanism that removes it or checks its digest before it runs (`clone-tools` is this mechanism for a worker's clone). For
+everything else the list is enough.
 
 <a id="test-controls"></a>
 ### Test controls
