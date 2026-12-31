@@ -708,3 +708,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-31 The private repository `tw-stock-demo` is now `ai-stock`: renamed on GitHub by the operator, folder and lists here changed by Claude. The old folder name stays as a link until the next raptor install.
 - 2026-12-31 Session handoff written; the one before is in `memory-bank/archive/activeContext-2026-12-31.md`.
 - 2026-12-31 BW-E2, first half seen live: `/clear` loaded the handoff, the new session has its name, the old waiter still belongs to it. Open: a board message that arrives, and a restart.
+- 2026-12-31 The next build of a private project is approved by the operator and runs with Luna; the security lead reads the change before it lands (details in the private notes).

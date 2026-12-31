@@ -1,14 +1,14 @@
 ## Handoff — 2026-12-31 — project renamed, closed builds ready, v1.52.1 rest — START HERE
 
 - **Read first, private:** `~/.local/share/k3d-manager/private-notes/2026-12-31-handoff-private.md`: ai-stock, raptor, t-rex, the article, the work with Opus 4.8. This repo is public: copy nothing from it.
-- **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English, short answers, facts first, one question last. **One question is open:** the backup approval has a new code after the rename (private notes); ask it first.
+- **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English, short answers, facts first, one question last. The backup approval was given again on 2026-12-31.
 - **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only; the old one may still run). Make the two reminders again if CronList does not show them (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet). BW-E2: the `/clear` half is seen live and recorded (2026-12-31); a board message that arrives and a restart are open.
 - **Approvals:** `start` accepts an operator approval only when the question showed the code (`make approval-code SPEC=<path> NAME=<project>:<path>`) and the next message was a plain yes. One code in a question; do not write the code again before the start.
 
 **Can finish next session**
 
 1. **CI** of the last push of `k3d-manager-v1.52.1`: look at all checks on the head. Running when this was written. owner: Claude, by 2027-01-01.
-2. **ai-stock, backup part 2:** see the private notes. Starts after the approval. owner: Claude, by 2027-01-03.
+2. **ai-stock, backup part 2:** approved, build started 2026-12-31 (private notes); next: check it, review by the security lead, landing. owner: Claude, by 2027-01-03.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.
    - Record WD-E2 as shown live: the Slack message of 2026-12-30 "webhook is up, but its health report is late" and the `health report slow` line in the webhook log.
@@ -28,7 +28,7 @@
 10. **v1.53.0 on paper:** Claude usage plan (01-16), quota planning (01-17), Slack commands plan (01-20). owner: Claude.
 11. **Operator, own items:** merge `zshdotfiles` #26 to #29 and `claude-settings` #19 (all open on 2026-12-31); test of the changed `yank`; OrbStack update on the m5; update of the M2; tax engine, two answers by 01-04. owner: operator, by 2027-01-04.
 
-- **Dispatches:** no worker runs (checked 2026-12-31). Everything in `open` is a finished review run.
+- **Dispatches:** one worker runs, item 2 (2026-12-31). Everything else in `open` is a finished review run.
 - **On the hub:** `deploy/hub` is `fd843ac3`. Critical alerts and the pgvector protection are proven there.
 - **Standing facts:** push before `land` and `start`; no commits on the target branch while a land runs; never two pushes at once, and a push takes about five minutes because its hook runs the test gate; a push cancels the CI run before it, so collect commits. While a push runs, change files only in another worktree. Before a hub-deploy command, all checks on that commit must be green. Add files to a commit by name. Tests must also pass when their temporary folder lies under the home folder. No scratch worktrees under /private/tmp. A real Bash 3.2 test needs a PATH shim, not `BATS_SHELL`. A planted mistake must be red for the right reason. Extra files, and changes to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/rules.md` in a landing need the operator's yes. The security lead reads security changes before the landing. The hook `block-manual-release-pr` blocks `gh pr create` without the pre-flight. Older handoff: `memory-bank/archive/activeContext-2026-12-31.md`.
 
