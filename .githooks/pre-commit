@@ -61,6 +61,15 @@ if [[ "${K3DM_SKIP_DOC_LINKS:-0}" != "1" && -f "${SCRIPT_DIR}/check-doc-links.py
    fi
 fi
 
+# New private-project specs belong in their own repository from the first line.
+repo_root="$(git rev-parse --show-toplevel)"
+if [[ -f "${repo_root}/scripts/check-private-projects.py" ]]; then
+   if ! python3 "${repo_root}/scripts/check-private-projects.py"; then
+      echo "Pre-commit hook: private-project documents must live in their own repository" >&2
+      exit 1
+   fi
+fi
+
 # Guard: code-owned Markdown blocks stay current when their sources change.
 # Bypass: K3DM_SKIP_DOCS_CHECK=1
 if [[ "${K3DM_SKIP_DOCS_CHECK:-0}" != "1" && -f "${SCRIPT_DIR}/docs-regen.py" ]]; then

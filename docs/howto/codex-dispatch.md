@@ -6,6 +6,8 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 Dispatched Codex workers ignore saved Codex rules and cannot ask to leave the sandbox. Tests that need Docker, the cluster, or the Keychain are run by the verifier.
 
+Specs, plans, bugs and issues for a private project belong in that project's repository from the first line. When a document in this repository mentions a listed project in its filename or first heading, add a header line `**Belongs here:** <reason>` with at least three words explaining why the document belongs here. New ideas rows use the same line in the row. The pre-commit check reads `scripts/etc/projects-private.list`; keep each repository name and its aliases there. Project names elsewhere in a document's body are allowed.
+
 ## Prior-art lookup at start
 
 Build dispatches look up similar prior plans and bug reports using the spec's `## Problem` text, or its title when that section is empty or absent. The query is sent to the lookup client and is not stored. The lookup has a 30 second client budget; its results are advisory and the worker may decide they do not apply.
