@@ -5,6 +5,8 @@
 - **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only; the old one may still run). Make the two reminders again if CronList does not show them (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet). BW-E2: the `/clear` half is seen live and recorded (2026-12-31); a board message arrived by itself after it. Only the restart is open.
 - **Approvals:** `start` accepts an operator approval only when the question showed the code (`make approval-code SPEC=<path> NAME=<project>:<path>`) and the next message was a plain yes. One code in a question; do not write the code again before the start.
 
+- **Rule change (2026-12-31, operator's yes):** the writer list also says when a written thing runs, and as whom (`CLAUDE.md`, `docs/process/rules.md`). Local commit; push after Opus 4.8 has read it.
+
 **Can finish next session**
 
 1. **CI:** all 7 checks are green on `a8b6e8fe` (2026-12-31). Look again at the head right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude.
