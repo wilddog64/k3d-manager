@@ -688,3 +688,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 Dispatch: a worker can read the whole registered repo; spec rev 1 written, review by the security lead.
 - 2026-12-30 Private projects keep their own documents (PP-E1, PP-E2 approved): 3 open bugs, 4 open page plans and 5 ideas moved to their own repos; 5 bugs closed because the code was already repaired; the check for new documents goes to Luna.
 - 2026-12-30 Argo CD local address: LANDED 5028c265, AC-E1 done; waits for hub deploy and AC-E2 by the operator. Check for private documents (private-projects-check) is being built by Luna; protected-build spec rev 2 waits for the operator's card.
+- 2026-12-30 CI red from 2026-12-31 00:00 UTC because of a date in one test of the approval check: repaired (test only), bug doc written. The hub deploy of the Argo CD repair waits for green CI on the new commit.

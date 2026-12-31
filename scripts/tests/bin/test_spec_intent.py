@@ -305,6 +305,10 @@ def test_checker_subprocess_without_yaml_dependency(tmp_path):
             1,
         )
         module.write_text(source, encoding="utf-8")
+    # The program reads today's date. This test is about the yaml import, so the later rule stays out of it.
+    rule = "SOURCE_RULE_DATE = dt.date(2026, 12, 31)"
+    assert source.count(rule) == 1
+    source = source.replace(rule, "SOURCE_RULE_DATE = dt.date.max")
     module.write_text(source, encoding="utf-8")
     shutil.copy2(Path(__file__).resolve().parents[2] / "lib/approval_source.py", tmp_path / "approval_source.py")
     isolated = shutil.which("python3")
