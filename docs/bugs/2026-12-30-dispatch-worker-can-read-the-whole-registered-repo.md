@@ -32,7 +32,7 @@ The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":mini
 
 ## Change
 
-1. **`scripts/etc/projects-isolated.list`** (new): one project name on each line. First entry: `security-checks`. A list that cannot be read, or a name in it that is not in `projects.list`, stops every `start` and `resume` of another project than k3d-manager.
+1. **`scripts/etc/projects-isolated.list`** (new): one project name on each line. First entry: `security-checks`. A list that cannot be read, or a name in it that is not in `projects.list`, stops every `start` and `resume` of another project than k3d-manager. It never counts as "not listed"; the line about it under `must_not` forbids exactly that.
 2. **`start` for a listed project** makes no linked worktree. It clones from the origin of the registered checkout with `--depth 1 --single-branch --no-tags`, checks that the tip is the commit that the spec was read from, makes the task branch, and removes the remote. Prompt, run folder and ledger stay as they are.
 3. **Worker, `start` and `resume`,** of a listed project: the profile in place of `--sandbox workspace-write`, `sandbox_mode` and `--add-dir`, plus writing in `$run/state`, where `TMPDIR` is. No network, as today; `--network` is refused.
 4. **Probe before each worker start,** with `codex sandbox` and the same settings, in the clone:
@@ -47,6 +47,8 @@ The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":mini
 9. `docs/howto/codex-dispatch.md`: what the list does; that only history and other files are shut off, so the newest commit must hold nothing that the worker must not see; that the commit must be pushed, because the clone comes from GitHub.
 
 **Limit, on purpose:** the worker sees the newest commit of its branch, all files. Something that it must not see must not be in that commit.
+
+**Build order, all in one run:** (1) the list and `scripts/lib/dispatch_isolation.sh` with tests of its functions: list, clone, profile, probe, marker check; (2) `start` and `resume` use them; (3) `land`, `status`, `verify`, `abandon`, `close`, `prune`, then the guide. Run the new tests after each step. The size is known: go on until all three are done.
 
 ## Contract readers
 
