@@ -1,0 +1,14 @@
+CW-E2, 2026-12-31, hub (m5), Alertmanager v0.27.0, deploy/hub at fd843ac3, config applied with `make alertmanager-config`
+Approved before by the operator: "yes" to "May I send this one marked test alert from the hub now?"
+
+Route test: severity=critical alertname=TestAlertNoActionNeeded cluster=hub -> sms-critical
+One alert, TestAlertNoActionNeeded, "TEST - no action needed". Default wait of a critical alert: 5 minutes.
+Sent counters (alertmanager_notifications_total): before email 85, slack 2; after email 87, slack 3; no failed one.
+
+way            sent by the hub    arrived
+mailbox        same minute        same minute (seen in the mailbox)
+private Slack  same minute        same minute (screenshot of the operator)
+text message   same minute        same minute (screenshot of the operator)
+
+Note: the first end time of the alert was empty (GNU date on the hub), so it would have ended in the minute of the sending.
+The same alert was extended once before anything was sent; the start time in the text is wrong for that reason.

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A worker for a project on `projects-isolated.list` gets a copy with only the newest commit and cannot read the other files of the operator; a test with the real sandbox comes before each start.
 - A new fixable bug in a system library (glibc, OpenSSL, musl) sends one message for each image; the known list stays silent.
 - The document search database (pgvector) can no longer gain more rights through a setuid program.
 - A critical alert goes to the text message, the mailbox and the private Slack; before, only to the text message.

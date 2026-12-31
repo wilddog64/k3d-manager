@@ -699,3 +699,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 pgvector protection LANDED 48cbc565, live check open. Isolated builds: first build not accepted, plan rev 3 with tested facts, fresh build started.
 - 2026-12-30 Library CVE alert LANDED 928733e5, independently verified; E3 after the next hub deploy.
 - 2026-12-30 Isolated builds: built and corrected, 387 of 387 tests in both shells, 28 of 28 planted mistakes caught; hooks gap closed, independent check PASS (70796671); lands after the hub deploy. Child spec for ignored files in the clone (CT-E1) approved 2026-12-31, starts after the landing.
+- 2026-12-31 Hub on fd843ac3. Critical alerts in three ways and pgvector protection LIVE-VERIFIED. Library CVE alert loaded and silent for the known list. Isolated builds LANDED 60479c2a; next CT-E1 (build), then IW-E2.

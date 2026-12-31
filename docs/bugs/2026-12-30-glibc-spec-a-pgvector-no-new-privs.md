@@ -1,11 +1,13 @@
 # Spec A — the vectordb (pgvector) pod gets no_new_privs
 
-**Status:** LANDED — `48cbc565`, 2026-12-30 (Luna; offline-tested by Claude: 17 tests in both shells, 4 of 4 planted mistakes caught; independently verified by the security lead, 2026-12-30); live check after a hub deploy open
+**Status:** LIVE-VERIFIED — 2026-12-31: the pod on the hub runs with `NoNewPrivs: 1`, is ready and answers a query (`48cbc565`; independently verified by the security lead before)
 **Priority:** P2
 **Introduced by:** pre-existing — the vectordb StatefulSet never set a container securityContext.
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-30
+**Fix commit:** 48cbc5655cb654949a2a76fe0a4f49880752c040
+**Live evidence:** 2026-12-31 · run pgvector-no-new-privs-e2-20261231 · env hub-m5 · scenario pod-restarts-with-no-new-privs-and-serves · commit 48cbc5655cb654949a2a76fe0a4f49880752c040 · proves fix
+**Evidence file:** [`docs/assets/2026-12-31-pgvector-no-new-privs-live-e2.txt`](../assets/2026-12-31-pgvector-no-new-privs-live-e2.txt)
 **Prior art:** the finding doc `2026-12-30-glibc-cve-2026-136270-privesc-no-no-new-privs.md` (same day) — this is its Spec A.
 **Intent approval words:** "yes" to "Do you approve these two checks, E1 and E2, so that Luna can build the protection for the document search database?" (checks-8b42572f11)
 **Intent approved:** operator, 2026-12-30

@@ -1,6 +1,6 @@
 # Critical alerts have one way, the text message, and that can come nine hours late
 
-**Status:** LANDED — `ffdd8239`, 2026-12-30 (Luna; verified and corrected by Claude: CW-E1 with the real Alertmanager, 101 tests, both shells, 7 of 7 planted mistakes caught); CW-E2 on the hub open
+**Status:** LIVE-VERIFIED — 2026-12-31: one marked test alert came in the mailbox, in the private Slack and as a text message, all in the minute it was sent (`ffdd8239`)
 **Priority:** P2 (proposed; not below P2, because security alerts use this way)
 **Introduced by:** pre-existing (receiver `sms-critical`)
 **Should have been caught by:** live check
@@ -8,7 +8,9 @@
 **Triage:** patch → v1.52.1
 **Decided:** operator, 2026-12-30: "yes" to "Should critical alerts also go to your normal mailbox and your private Slack?"
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** live check — since 2026-12-30
+**Fix commit:** ffdd82399f8a849e4f7ffaad149666ee6149c452
+**Live evidence:** 2026-12-31 · run critical-three-ways-cw-e2-20261231 · env hub-m5 · scenario marked-critical-test-alert-arrives-three-ways · commit ffdd82399f8a849e4f7ffaad149666ee6149c452 · proves fix
+**Evidence file:** [`docs/assets/2026-12-31-critical-alert-three-ways-live-cw-e2.txt`](../assets/2026-12-31-critical-alert-three-ways-live-cw-e2.txt)
 **Intent approval words:** "yes" to "Do you approve these two checks, CW-E1 and CW-E2, so that Luna can build the extra ways for critical alerts?" (checks-2eafc409e2)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** `docs/bugs/2026-12-29-an-urgent-alert-waits-five-minutes-and-has-one-way.md` — it gave alerts with `delivery=urgent` a second way; the other critical ones were left out

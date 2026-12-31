@@ -1,6 +1,6 @@
 # A dispatched worker can read the whole repository of its project, old branches included
 
-**Status:** OPEN — spec rev 3, 2026-12-30: rev 2 after the security lead's review, now with the facts of a first build that was not accepted
+**Status:** LANDED — `60479c2a`, 2026-12-31 (Luna; corrected by Claude: 389 tests in both shells, every planted mistake caught; independently verified by the security lead, who found the gap with the hooks); IW-E2 with a real worker open
 **Priority:** P2
 **Severity:** Medium — security: content that a worker of another vendor must not see is in its reach
 **Introduced by:** pre-existing (linked worktrees since the first dispatch)
@@ -9,7 +9,7 @@
 **Prior art:** `docs/bugs/2026-12-24-worker-shells-read-operator-start-files.md` (related: another thing that workers can read); agent board 2026-12-26, "isolated clone for dispatches", agreed and not built
 **Triage:** security track, no release slot; lands on v1.52.1 if it is ready before the release PR, else on the next version
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** dispatch — since 2026-12-30
+**Waiting on:** live check — since 2026-12-31
 **Intent approval words:** "yes" to "Do you approve these two checks, IW-E1 and IW-E2, so that Luna can build the protection?" (checks-a93a0539d2)
 **Intent approved:** operator, 2026-12-30
 
