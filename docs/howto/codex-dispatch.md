@@ -320,6 +320,13 @@ abandon find the task's version from the ledger. `status` lists project tasks, a
 its project, filters with `--project` and prints only the number with `--count`. `--project k3d-manager`,
 or no `--project`, behaves as before.
 
+For an isolated clone, run tests only after reviewing the whole diff and always through
+`bin/k3dm-codex-dispatch clone-tools --slug SLUG [--version VERSION] -- COMMAND ...`. This removes
+ignored files from the clone, restores the tools listed in `scripts/etc/clone-tools.list` from the
+registered checkout after checking their digests, then runs the command in the clone. Commits do the
+same cleanup and restoration automatically before the registered pre-commit hook runs. A project
+without a tool entry still gets ignored-file cleanup before its commit or command.
+
 Dispatch start events snapshot spec complexity from the spec as it exists at dispatch: entries in
 `## Files` and the `must`, `must_not`, and `evidence` item counts in `## Acceptance`, including live
 evidence. Land events record the landed commit and the rebased task diff's changed-file count and

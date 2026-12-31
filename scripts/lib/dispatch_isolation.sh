@@ -81,12 +81,108 @@ PYMARK
 # The worker can write the hooks in the clone, and a commit there runs outside the sandbox: use those of the base.
 _dispatch_isolated_hooks_pin() {
   local clone="$1" run="$2" hooks_path="$3"
-  [[ -n "$hooks_path" ]] || return 0
-  mkdir "$run/hooks" || return 1
-  if [[ -n "$(git -C "$clone" ls-tree HEAD -- "$hooks_path")" ]]; then
-    (set -o pipefail; git -C "$clone" archive "HEAD:$hooks_path" | tar -xf - -C "$run/hooks") || return 1
+  mkdir "$run/hooks" "$run/hooks-base" || return 1
+  if [[ -n "$hooks_path" && -n "$(git -C "$clone" ls-tree HEAD -- "$hooks_path")" ]]; then
+    (set -o pipefail; git -C "$clone" archive "HEAD:$hooks_path" | tar -xf - -C "$run/hooks-base") || return 1
   fi
+  cp -R "$run/hooks-base/." "$run/hooks/" || return 1
+  local slug version dispatch
+  slug="${clone##*/}"; version="$(basename "$(dirname "$clone")")"; dispatch="$_dispatch_script_dir/k3dm-codex-dispatch"
+  rm -f "$run/hooks/pre-commit" || return 1
+  python3 - "$run/hooks/pre-commit" "$dispatch" "$slug" "$version" "$run" <<'PYHOOK'
+import sys
+p,dispatch,slug,version,run=sys.argv[1:]
+def q(s): return "'"+s.replace("'", "'\\''")+"'"
+with open(p,'w',encoding='utf-8') as f:
+    f.write('#!/usr/bin/env bash\nset -eu\n')
+    f.write(q(dispatch)+' clone-tools --slug '+q(slug)+' --version '+q(version)+' || exit $?\n')
+    f.write('if [[ -x '+q(run+'/hooks-base/pre-commit')+' ]]; then exec '+q(run+'/hooks-base/pre-commit')+' "$@"; fi\n')
+PYHOOK
+  chmod 755 "$run/hooks/pre-commit" || return 1
   git -C "$clone" config core.hooksPath "$run/hooks"
+}
+
+# check: exit 3 for a symbolic link on the path of a tool, 2 for a wrong list. restore: the tools of the registered checkout.
+_dispatch_clone_tools_files() {
+  python3 - "$@" <<'PYTOOLS'
+import hashlib,os,re,shutil,sys,tempfile
+mode,clone,registered,project,list_path,projects_path=sys.argv[1:]
+name=re.compile(r'[A-Za-z0-9._-]{1,64}')
+def rows(path):
+    with open(path,encoding='utf-8') as f:
+        for n,line in enumerate(f,1):
+            line=line.rstrip('\r\n')
+            if line.strip() and not line.lstrip().startswith('#'): yield n,line.split('|')
+def linked(root,path):
+    here=root
+    for part in path.split('/'):
+        here=os.path.join(here,part)
+        if os.path.islink(here): return True
+    return False
+try:
+    projects=set()
+    for n,fields in rows(projects_path):
+        if len(fields)!=5 or not name.fullmatch(fields[0]): raise ValueError(f'invalid project registry line {n}')
+        projects.add(fields[0])
+    seen={}
+    for n,fields in rows(list_path):
+        if len(fields)!=3 or fields[0] not in projects or not re.fullmatch(r'[0-9a-f]{64}',fields[2]): raise ValueError(f'invalid clone-tools list line {n}')
+        if any(part in ('','.','..') for part in fields[1].split('/')): raise ValueError(f'invalid tool path on line {n}')
+        if (fields[0],fields[1]) in seen: raise ValueError(f'duplicate tool path on line {n}')
+        seen[fields[0],fields[1]]=fields[2]
+    tools=[(path,digest) for (owner,path),digest in seen.items() if owner==project]
+    for path,_ in tools:
+        if linked(clone,path):
+            print('clone-tools refused: symbolic link on tool path: '+path,file=sys.stderr); raise SystemExit(3)
+    if mode=='check': raise SystemExit(0)
+    for path,_ in tools:
+        if os.path.lexists(os.path.join(clone,path)): os.unlink(os.path.join(clone,path))
+    for path,digest in tools:
+        source,target=os.path.join(registered,path),os.path.join(clone,path)
+        if linked(registered,path) or not os.path.isfile(source): raise ValueError('registered tool missing or a symbolic link: '+path)
+        os.makedirs(os.path.dirname(target),exist_ok=True)
+        fd,tmp=tempfile.mkstemp(prefix='.clone-tools-',dir=os.path.dirname(target)); os.close(fd)
+        try:
+            shutil.copyfile(source,tmp)
+            with open(tmp,'rb') as f: actual=hashlib.sha256(f.read()).hexdigest()
+            if actual!=digest: raise ValueError('registered tool sha256 mismatch: '+path)
+            os.chmod(tmp,0o755); os.replace(tmp,target)
+        finally:
+            if os.path.exists(tmp): os.unlink(tmp)
+    print('restored: '+(', '.join(path for path,_ in tools) or '(none)'))
+except (OSError,ValueError) as e:
+    print('clone-tools refused: '+str(e),file=sys.stderr); raise SystemExit(2)
+PYTOOLS
+}
+
+_dispatch_clone_tools() {
+  local slug="$1" version="$2"; shift 2
+  [[ "$slug" =~ ^[A-Za-z0-9._-]{1,64}$ && "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 2
+  # shellcheck disable=SC2154
+  local clone="${_dispatch_worktree_root}/${version}/${slug}" run="${_dispatch_worktree_root}/${version}/${slug}.run"
+  [[ -f "$run/isolation" && -d "$clone" ]] || { echo 'clone-tools requires an isolated run' >&2; return 2; }
+  [[ ! -L "$clone" ]] || { echo 'clone-tools refuses a symbolic link clone path' >&2; return 2; }
+  local exited pid project repo list
+  exited="$(cat "$run/exit" 2>/dev/null)" || { echo 'clone-tools refuses a worker that may still run' >&2; return 2; }
+  pid="$(cat "$run/pid" 2>/dev/null)" || { echo 'clone-tools refuses a worker that may still run' >&2; return 2; }
+  [[ "$exited" =~ ^[0-9]+$ && "$pid" =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null || { echo 'clone-tools refuses a worker that may still run' >&2; return 2; }
+  [[ -s "$run/repo" && -s "$run/repo-name" ]] || { echo 'clone-tools run metadata is missing' >&2; return 2; }
+  project="$(cat "$run/project" 2>/dev/null || cat "$run/repo-name")"
+  repo="$(cat "$run/repo")"
+  _dispatch_project_field "$project" name >/dev/null || { echo 'clone-tools project is not registered' >&2; return 2; }
+  list="${K3DM_CLONE_TOOLS_LIST:-$_dispatch_script_dir/../scripts/etc/clone-tools.list}"
+  local projects="${K3DM_PROJECTS_LIST:-$_dispatch_script_dir/../scripts/etc/projects.list}"
+  local rc=0 removed
+  _dispatch_clone_tools_files check "$clone" "$repo" "$project" "$list" "$projects" || rc=$?
+  ((rc != 3)) || return 2
+  removed="$(git -C "$clone" clean -ffdX -n)" && git -C "$clone" clean -ffdX >/dev/null || return 2
+  printf '%s\n' "$removed" | awk 'sub(/^Would remove /, "") { if (++n <= 20) names = names (n > 1 ? ", " : "") $0 }
+    END { print "removed: " (n ? names : "(none)") (n > 20 ? " and " n - 20 " more" : "") }'
+  ((rc == 0)) || return 2
+  _dispatch_clone_tools_files restore "$clone" "$repo" "$project" "$list" "$projects" || return 2
+  if (($#)); then
+    (cd "$clone" && "$@") || return $?
+  fi
 }
 
 # icase: on macOS .GitHooks/pre-commit is written over .githooks/pre-commit.

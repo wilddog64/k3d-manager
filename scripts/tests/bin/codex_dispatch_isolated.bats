@@ -8,6 +8,7 @@ setup() {
   export K3DM_DISPATCH_PUSHGATEWAY_URL=http://127.0.0.1:9 K3DM_DISPATCH_PRIOR_ART=0
   export FIXTURE="$BATS_TEST_TMPDIR/manager" ORIGIN="$BATS_TEST_TMPDIR/manager.git"
   export PROJECT="$BATS_TEST_TMPDIR/security-checks" PORIGIN="$BATS_TEST_TMPDIR/security-checks.git"
+  export K3DM_CLONE_TOOLS_LIST="$BATS_TEST_TMPDIR/clone-tools.list"
   export K3DM_PROJECTS_LIST="$BATS_TEST_TMPDIR/projects.list" K3DM_ISOLATED_PROJECTS_LIST="$BATS_TEST_TMPDIR/projects-isolated.list"
   mkdir -p "$HOME/.config/k3d-manager" "$K3DM_WORKTREE_ROOT"
   git init --bare "$ORIGIN" >/dev/null
@@ -23,6 +24,7 @@ setup() {
   git -C "$PROJECT" config user.email test@example.com; git -C "$PROJECT" config user.name Test
   printf 'old-restricted-text\n' >"$PROJECT/a.txt"; git -C "$PROJECT" add .; git -C "$PROJECT" commit -m old >/dev/null
   mkdir -p "$PROJECT/docs/plans"; printf 'file-marker-value\n' >"$PROJECT/a.txt"
+  printf 'tools/\n' >"$PROJECT/.gitignore"
   cat >"$PROJECT/docs/plans/isolation.md" <<'EOF'
 # Isolation fixture
 
@@ -40,6 +42,7 @@ EOF
   give_operator_yes "$PROJECT/docs/plans/isolation.md" security-checks:docs/plans/isolation.md
   printf 'k3d-manager|%s|wilddog64/k3d-manager|branch|main\nsecurity-checks|%s|wilddog64/security-checks|tag|protected\n' "$FIXTURE" "$PROJECT" >"$K3DM_PROJECTS_LIST"
   printf 'security-checks\n' >"$K3DM_ISOLATED_PROJECTS_LIST"
+  : >"$K3DM_CLONE_TOOLS_LIST"
   printf 'unique-marker-that-is-absent\n' >"$HOME/.config/k3d-manager/isolated-markers.list"; chmod 600 "$HOME/.config/k3d-manager/isolated-markers.list"
   export STUB_ARGV="$BATS_TEST_TMPDIR/argv" STUB_ENV="$BATS_TEST_TMPDIR/env"
   export K3DM_DISPATCH_ENV_KEEP="STUB_ARGV STUB_ENV"
@@ -69,6 +72,142 @@ printf 'session id: 01a122dd-71c3-7763-87f0-3de505f10168\\n'
 exit 0
 EOF
   chmod +x "$K3DM_CODEX_BIN"
+}
+
+@test "clone-tools cleans ignored files before command and restores the registered tool" {
+  run dispatch_isolated start --project security-checks --branch protected --spec security-checks:docs/plans/isolation.md --slug clone-clean
+  [ "$status" -eq 0 ]; workers_ended
+  local task="$K3DM_WORKTREE_ROOT/v0.0.1/clone-clean" run_dir="$K3DM_WORKTREE_ROOT/v0.0.1/clone-clean.run" digest
+  mkdir -p "$PROJECT/tools"; printf '#!/bin/sh\necho registered\n' >"$PROJECT/tools/gitleaks"; chmod 755 "$PROJECT/tools/gitleaks"
+  digest="$(shasum -a 256 "$PROJECT/tools/gitleaks" | awk '{print $1}')"
+  printf 'security-checks|tools/gitleaks|%s\n' "$digest" >"$K3DM_CLONE_TOOLS_LIST"
+  mkdir -p "$task/tools"; printf '#!/bin/sh\necho worker-ran >>"%s"\n' "$BATS_TEST_TMPDIR/worker-tool" >"$task/tools/gitleaks"
+  printf 'echo worker-ignored-ran >>"%s"\n' "$BATS_TEST_TMPDIR/worker-ignored" >"$task/ignored.sh"
+  printf 'ignored.sh\n' >>"$task/.git/info/exclude"
+  run dispatch_isolated clone-tools --slug clone-clean --version v0.0.1 -- sh -c 'sh ./ignored.sh 2>/dev/null; ./tools/gitleaks; exit 7'
+  [ "$status" -eq 7 ] || { echo "$output"; return 1; }
+  [[ "$output" == *$'\nregistered'* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/worker-tool" ]; [ ! -e "$BATS_TEST_TMPDIR/worker-ignored" ]
+  [ ! -e "$task/ignored.sh" ]; [ "$(cat "$task/tools/gitleaks")" = "$(cat "$PROJECT/tools/gitleaks")" ]
+  [[ "$output" == *'removed: ignored.sh'* && "$output" == *'restored: tools/gitleaks'* ]]
+  [ -f "$run_dir/isolation" ]
+}
+
+@test "clone-tools refuses a symlink tool path without cleaning any ignored files" {
+  run dispatch_isolated start --project security-checks --branch protected --spec security-checks:docs/plans/isolation.md --slug clone-symlink
+  [ "$status" -eq 0 ]; workers_ended
+  local task="$K3DM_WORKTREE_ROOT/v0.0.1/clone-symlink"
+  mkdir -p "$PROJECT/tools" "$task/tools"; printf 'tool\n' >"$PROJECT/tools/gitleaks"
+  printf 'security-checks|tools/gitleaks|%s\n' "$(shasum -a 256 "$PROJECT/tools/gitleaks" | awk '{print $1}')" >"$K3DM_CLONE_TOOLS_LIST"
+  printf 'stay\n' >"$task/keep-me"; printf 'keep-me\n' >>"$task/.git/info/exclude"
+  rm -rf "$task/tools"; ln -s "$BATS_TEST_TMPDIR/outside" "$task/tools"
+  run dispatch_isolated clone-tools --slug clone-symlink --version v0.0.1
+  [ "$status" -eq 2 ]; [[ "$output" == *'symbolic link on tool path'* ]]
+  [ -f "$task/keep-me" ]; [ -L "$task/tools" ]; [ ! -e "$BATS_TEST_TMPDIR/outside" ]
+}
+
+@test "clone-tools removes a link that git ignores and leaves what it points to" {
+  run start_isolated clone-link
+  [ "$status" -eq 0 ]; workers_ended
+  local task="$K3DM_WORKTREE_ROOT/v0.0.1/clone-link" out="$BATS_TEST_TMPDIR/outside"
+  mkdir -p "$out" "$task/cache"; printf 'mine\n' >"$out/file"
+  ln -s "$out" "$task/link"; ln -s "$out" "$task/cache/link"
+  printf 'link\ncache/\n' >>"$task/.git/info/exclude"
+  run dispatch_isolated clone-tools --slug clone-link --version v0.0.1
+  [ "$status" -eq 0 ]; [[ "$output" == *'removed: cache/, link'* && "$output" == *'restored: (none)'* ]]
+  [ ! -L "$task/link" ]; [ ! -e "$task/cache" ]; [ "$(cat "$out/file")" = mine ]
+  printf 'x\n' >"$task/link"
+  commit_in_clone "$task" text
+  [ ! -e "$task/link" ]
+}
+
+@test "clone-tools refuses missing or mismatched registered tools and a live worker" {
+  run dispatch_isolated start --project security-checks --branch protected --spec security-checks:docs/plans/isolation.md --slug clone-refuse
+  [ "$status" -eq 0 ]; workers_ended
+  local task="$K3DM_WORKTREE_ROOT/v0.0.1/clone-refuse" run_dir="$K3DM_WORKTREE_ROOT/v0.0.1/clone-refuse.run"
+  printf 'security-checks|tools/gitleaks|%064d\n' 1 >"$K3DM_CLONE_TOOLS_LIST"
+  mkdir -p "$PROJECT/tools"; printf 'wrong\n' >"$PROJECT/tools/gitleaks"
+  mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"
+  run dispatch_isolated clone-tools --slug clone-refuse --version v0.0.1
+  [ "$status" -eq 2 ]; [ ! -e "$task/tools/gitleaks" ]
+  rm "$PROJECT/tools/gitleaks"
+  printf 'security-checks|tools/gitleaks|%064d\n' 0 >"$K3DM_CLONE_TOOLS_LIST"
+  mkdir -p "$task/tools"
+  printf 'worker\n' >"$task/tools/gitleaks"
+  run dispatch_isolated clone-tools --slug clone-refuse --version v0.0.1
+  [ "$status" -eq 2 ]; [ ! -e "$task/tools/gitleaks" ]
+  printf 'security-checks|tools/gitleaks|%064d\n' 1 >"$K3DM_CLONE_TOOLS_LIST"
+  sleep 30 & local live_pid=$!
+  printf '%s\n' "$live_pid" >"$run_dir/pid"
+  run dispatch_isolated clone-tools --slug clone-refuse --version v0.0.1
+  kill "$live_pid" 2>/dev/null || true
+  [ "$status" -eq 2 ]; [[ "$output" == *'worker that may still run'* ]]; [ ! -e "$task/tools/gitleaks" ]
+  mv "$run_dir/exit" "$run_dir/exit.old"; printf '99999999\n' >"$run_dir/pid"
+  run dispatch_isolated clone-tools --slug clone-refuse --version v0.0.1
+  [ "$status" -eq 2 ]; [[ "$output" == *'worker that may still run'* ]]
+  printf '0\n' >"$run_dir/exit"
+  rm "$run_dir/pid"
+  run dispatch_isolated clone-tools --slug clone-refuse --version v0.0.1
+  [ "$status" -eq 2 ]; [[ "$output" == *'worker that may still run'* ]]
+  printf '99999999\n' >"$run_dir/pid"
+  mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"
+  rm "$run_dir/isolation"
+  run dispatch_isolated clone-tools --slug clone-refuse --version v0.0.1
+  [ "$status" -eq 2 ]; [[ "$output" == *'requires an isolated run'* ]]; [ -e "$task/tools/gitleaks" ]
+}
+
+@test "isolated pre-commit restores the registered tool before running the trusted hook" {
+  mkdir -p "$PROJECT/tools" "$PROJECT/.githooks"
+  printf '#!/bin/sh\nprintf "registered\\n" >>"%s"\n' "$BATS_TEST_TMPDIR/tool-ran" >"$PROJECT/tools/gitleaks"
+  chmod 755 "$PROJECT/tools/gitleaks"
+  printf '#!/bin/sh\n./tools/gitleaks\necho trusted >>"%s"\n' "$BATS_TEST_TMPDIR/hook-ran" >"$PROJECT/.githooks/pre-commit"
+  chmod 755 "$PROJECT/.githooks/pre-commit"
+  git -C "$PROJECT" add .; git -C "$PROJECT" commit -m trusted-tool >/dev/null; git -C "$PROJECT" push origin protected >/dev/null 2>&1
+  git -C "$PROJECT" config core.hooksPath .githooks
+  local digest task
+  digest="$(shasum -a 256 "$PROJECT/tools/gitleaks" | awk '{print $1}')"
+  printf 'security-checks|tools/gitleaks|%s\n' "$digest" >"$K3DM_CLONE_TOOLS_LIST"
+  run start_isolated trusted-tool
+  [ "$status" -eq 0 ]; workers_ended
+  task="$K3DM_WORKTREE_ROOT/v0.0.1/trusted-tool"
+  mkdir -p "$task/tools"
+  printf '#!/bin/sh\necho worker >>"%s"\n' "$BATS_TEST_TMPDIR/tool-ran" >"$task/tools/gitleaks"
+  commit_in_clone "$task" changed
+  [ "$(cat "$BATS_TEST_TMPDIR/tool-ran")" = registered ]
+  [ "$(cat "$BATS_TEST_TMPDIR/hook-ran")" = trusted ]
+}
+
+@test "isolated commit refuses missing, wrong and mismatched tool entries" {
+  mkdir -p "$PROJECT/tools" "$PROJECT/.githooks"
+  printf '#!/bin/sh\necho trusted-tool-ran >>"%s"\n' "$BATS_TEST_TMPDIR/commit-tool-ran" >"$PROJECT/tools/gitleaks"; chmod 755 "$PROJECT/tools/gitleaks"
+  # The hook lets a missing tool pass, so that only clone-tools can refuse the commit.
+  printf '#!/bin/sh\n[ ! -e tools/gitleaks ] || sh tools/gitleaks\n' >"$PROJECT/.githooks/pre-commit"; chmod 755 "$PROJECT/.githooks/pre-commit"
+  git -C "$PROJECT" add .; git -C "$PROJECT" commit -m listed-tool >/dev/null; git -C "$PROJECT" push origin protected >/dev/null 2>&1
+  git -C "$PROJECT" config core.hooksPath .githooks
+  local digest task base
+  digest="$(shasum -a 256 "$PROJECT/tools/gitleaks" | awk '{print $1}')"
+  printf 'security-checks|tools/gitleaks|%s\n' "$digest" >"$K3DM_CLONE_TOOLS_LIST"
+  run start_isolated refused-tool-commit
+  [ "$status" -eq 0 ]; workers_ended
+  task="$K3DM_WORKTREE_ROOT/v0.0.1/refused-tool-commit"; base="$(git -C "$task" rev-parse HEAD)"
+  mkdir -p "$task/tools"; printf '#!/bin/sh\necho worker-tool-ran >>"%s"\n' "$BATS_TEST_TMPDIR/commit-tool-ran" >"$task/tools/gitleaks"
+  printf 'change\n' >"$task/a.txt"; git -C "$task" add a.txt
+  printf 'security-checks|tools/gitleaks|%064d\n' 1 >"$K3DM_CLONE_TOOLS_LIST"
+  run git -C "$task" commit -m bad-digest
+  [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]; [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]
+  rm "$PROJECT/tools/gitleaks"
+  printf 'security-checks|tools/gitleaks|%s\n' "$digest" >"$K3DM_CLONE_TOOLS_LIST"
+  mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"
+  run git -C "$task" commit -m missing-registered-tool
+  [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]; [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]
+  mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"; rm "$K3DM_CLONE_TOOLS_LIST"
+  run git -C "$task" commit -m missing-list
+  [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]
+  [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]; [ ! -e "$task/tools/gitleaks" ]
+  mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"; printf 'invalid-list-entry\n' >"$K3DM_CLONE_TOOLS_LIST"
+  run git -C "$task" commit -m malformed-list
+  [ ! -e "$task/tools/gitleaks" ]
+  [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]; [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]
 }
 
 dispatch_isolated() {
@@ -217,6 +356,8 @@ dispatch_isolated() {
   run dispatch_isolated resume --slug ordinary --prompt-file "$BATS_TEST_TMPDIR/resume.md" --reason correction
   [ "$status" -eq 0 ]; workers_ended
   [ "$(sed -n 2p "$STUB_ARGV")" = "exec resume --ignore-rules -c approval_policy=\"never\" -m m1 -c sandbox_mode=\"workspace-write\" -c sandbox_workspace_write.writable_roots=[\"$run_dir/state\"] -o $run_dir/last-message-2.md 01a122dd-71c3-7763-87f0-3de505f10168 -" ]
+  run dispatch_isolated clone-tools --slug ordinary --version v0.0.1
+  [ "$status" -eq 2 ]; [[ "$output" == *'requires an isolated run'* ]]
 }
 
 start_isolated() {
@@ -368,8 +509,11 @@ with_hooks() {
   local task="$K3DM_WORKTREE_ROOT/v0.0.1/hooks"
   [ "$(git -C "$task" config --local core.hooksPath)" = "$K3DM_WORKTREE_ROOT/v0.0.1/hooks.run/hooks" ]
   printf '#!/bin/sh\necho worker >>"%s"\n' "$BATS_TEST_TMPDIR/hook-ran" >"$task/.githooks/pre-commit"
+  printf 'ignored worker file\n' >"$task/ignored-note"
+  (cd "$task" && printf 'ignored-note\n' >>"$(git rev-parse --git-path info/exclude)")
   commit_in_clone "$task" text
   [ "$(cat "$BATS_TEST_TMPDIR/hook-ran")" = trusted ]
+  [ ! -e "$task/ignored-note" ]
   git -C "$PROJECT" config core.hooksPath "$BATS_TEST_TMPDIR/hooks"
   run start_isolated absolute
   [ "$status" -eq 2 ]; [ ! -e "$K3DM_WORKTREE_ROOT/v0.0.1/absolute" ]

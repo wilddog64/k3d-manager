@@ -522,6 +522,7 @@ Usage:
   bin/k3dm-codex-dispatch stalled [--live]
   bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count | --json]
   bin/k3dm-codex-dispatch land --slug SLUG [--version vX.Y.Z] (--test CMD|--no-test) [--landing-actor ACTOR] [--landing-model VENDOR/MODEL] [--review-pending] [--allow-out-of-scope] [--allow-instruction-files]
+  bin/k3dm-codex-dispatch clone-tools --slug SLUG [--version V] [-- COMMAND ...]
   bin/k3dm-codex-dispatch resume --slug SLUG [--version vX.Y.Z] --prompt-file PATH --reason continue_prompt|clarification|correction|other [--model ID] [--coordinator VENDOR/MODEL]
   bin/k3dm-codex-dispatch handoff --slug SLUG [--version vX.Y.Z] --acting-coordinator VENDOR/MODEL [--reason ENUM] [--provenance declared|runtime-reported]
   bin/k3dm-codex-dispatch verify --slug SLUG [--version vX.Y.Z] --result pass|fail [--evidence FILE] [--tokens N] [--verifier NAME]
@@ -2529,6 +2530,25 @@ _dispatch_prune() {
   echo "pruned: $pruned kept: $kept"
 }
 
+_dispatch_clone_tools_command() {
+  local slug='' version='' arg
+  while (($#)); do
+    arg="$1"; shift
+    case "$arg" in
+      --slug) (($#)) || _dispatch_error "clone-tools requires a slug"; slug="$1"; shift ;;
+      --version) (($#)) || _dispatch_error "clone-tools requires a version"; version="$1"; shift ;;
+      --)
+        [[ -n "$slug" ]] || _dispatch_error "clone-tools requires --slug"
+        [[ -n "$version" ]] || version="$(_dispatch_resolve_version "$slug")"
+        _dispatch_clone_tools "$slug" "$version" "$@"; return $? ;;
+      *) _dispatch_error "unknown clone-tools option: $arg" ;;
+    esac
+  done
+  [[ -n "$slug" ]] || _dispatch_error "clone-tools requires --slug"
+  [[ -n "$version" ]] || version="$(_dispatch_resolve_version "$slug")"
+  _dispatch_clone_tools "$slug" "$version"
+}
+
 main() {
   (($#)) || { _dispatch_usage; exit 2; }
   case "$1" in
@@ -2548,6 +2568,7 @@ main() {
     stalled) shift; (($# <= 1)) || _dispatch_error "stalled accepts at most one option"; _dispatch_stalled "${1:-}" ;;
     status) shift; (($# <= 1)) || _dispatch_error "status accepts at most one slug"; _dispatch_status "${1:-}" ;;
     land) shift; _dispatch_land "$@" ;;
+    clone-tools) shift; _dispatch_clone_tools_command "$@" ;;
     resume) shift; _dispatch_resume "$@" ;;
     handoff) shift; _dispatch_handoff "$@" ;;
     verify) shift; _dispatch_verify "$@" ;;
