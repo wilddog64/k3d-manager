@@ -9,8 +9,8 @@
 
 **Can finish next session**
 
-1. **CI:** all 7 checks are green on `a8b6e8fe` (2026-12-31). Look again at the head right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude.
-2. **ai-stock, backup part 2:** approved and built 2026-12-31 (private notes); waits for the review by the security lead, then the landing. owner: Claude, by 2027-01-03.
+1. **CI:** green on `5bb6dbe6` (2026-12-31). Look again at the head right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude.
+2. **ai-stock, backup part 2:** landed 2026-12-31 after both reviews (private notes). Next: the live check with the operator. owner: Claude with the operator, by 2027-01-03.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.
    - Record WD-E2 as shown live: the Slack message of 2026-12-30 "webhook is up, but its health report is late" and the `health report slow` line in the webhook log.
@@ -30,7 +30,7 @@
 10. **v1.53.0 on paper:** Claude usage plan (01-16), quota planning (01-17), Slack commands plan (01-20). owner: Claude.
 11. **Operator, own items:** merge `zshdotfiles` #26 to #29 and `claude-settings` #19 (all open on 2026-12-31); test of the changed `yank`; OrbStack update on the m5; update of the M2; tax engine, two answers by 01-04. owner: operator, by 2027-01-04.
 
-- **Dispatches:** no worker runs; the build of item 2 waits for its review (2026-12-31). Everything else in `open` is a finished review run.
+- **Dispatches:** no worker runs (2026-12-31). Everything else in `open` is a finished review run.
 - **On the hub:** `deploy/hub` is `fd843ac3`. Critical alerts and the pgvector protection are proven there.
 - **Standing facts:** push before `land` and `start`; no commits on the target branch while a land runs; never two pushes at once, and a push takes about five minutes because its hook runs the test gate; a push cancels the CI run before it, so collect commits. While a push runs, change files only in another worktree. Before a hub-deploy command, all checks on that commit must be green. Add files to a commit by name. Tests must also pass when their temporary folder lies under the home folder. No scratch worktrees under /private/tmp. A real Bash 3.2 test needs a PATH shim, not `BATS_SHELL`. A planted mistake must be red for the right reason. Extra files, and changes to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/rules.md` in a landing need the operator's yes. The security lead reads security changes before the landing. The hook `block-manual-release-pr` blocks `gh pr create` without the pre-flight. Older handoff: `memory-bank/archive/activeContext-2026-12-31.md`.
 
