@@ -9,8 +9,9 @@
 **Prior art:** `docs/bugs/2026-12-24-worker-shells-read-operator-start-files.md` (related: another thing that workers can read); agent board 2026-12-26, "isolated clone for dispatches", agreed and not built
 **Triage:** security track, no release slot; lands on v1.52.1 if it is ready before the release PR, else on the next version
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** operator decision — since 2026-12-30
-**Intent approved:** not yet
+**Waiting on:** dispatch — since 2026-12-30
+**Intent approval words:** "yes" to "Do you approve these two checks, IW-E1 and IW-E2, so that Luna can build the protection?" (checks-a93a0539d2)
+**Intent approved:** operator, 2026-12-30
 
 ## What happens
 
