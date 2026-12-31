@@ -695,3 +695,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 glibc CVE-2026-136270: P2, only the pgvector pod has all conditions; Spec A (pod setting) and Spec B (alert scope) come from the security lead.
 - 2026-12-30 pgvector pod protection: E1, E2 approved, Luna builds (slug pgvector-no-new-privs). The Neon review could not start (new bug: review orders are refused).
 - 2026-12-30 Alert for new fixable system library CVEs: E1-E3 approved, Luna builds (slug os-library-cve-alert).
+- 2026-12-30 Critical alerts in three ways LANDED ffdd8239; CW-E2 (one marked test alert) after the next hub deploy, asked first.

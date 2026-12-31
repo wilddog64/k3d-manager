@@ -1,6 +1,6 @@
 # Critical alerts have one way, the text message, and that can come nine hours late
 
-**Status:** OPEN — spec rev 1, 2026-12-30
+**Status:** LANDED — `ffdd8239`, 2026-12-30 (Luna; verified and corrected by Claude: CW-E1 with the real Alertmanager, 101 tests, both shells, 7 of 7 planted mistakes caught); CW-E2 on the hub open
 **Priority:** P2 (proposed; not below P2, because security alerts use this way)
 **Introduced by:** pre-existing (receiver `sms-critical`)
 **Should have been caught by:** live check
@@ -8,7 +8,7 @@
 **Triage:** patch → v1.52.1
 **Decided:** operator, 2026-12-30: "yes" to "Should critical alerts also go to your normal mailbox and your private Slack?"
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** dispatch — since 2026-12-30
+**Waiting on:** live check — since 2026-12-30
 **Intent approval words:** "yes" to "Do you approve these two checks, CW-E1 and CW-E2, so that Luna can build the extra ways for critical alerts?" (checks-2eafc409e2)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** `docs/bugs/2026-12-29-an-urgent-alert-waits-five-minutes-and-has-one-way.md` — it gave alerts with `delivery=urgent` a second way; the other critical ones were left out
