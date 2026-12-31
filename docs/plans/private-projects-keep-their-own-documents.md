@@ -1,10 +1,9 @@
 # Private projects keep their own documents
 
-**Status:** OPEN — spec rev 1, 2026-12-30
+**Status:** LANDED — a115c222, 2026-12-30 (Luna; three gaps repaired and verified by Claude: PP-E1, 17 tests, 8 of 8 planted mistakes caught). PP-E2: 3 bugs, 4 t-rex plans and 5 ideas moved, 5 bugs closed as repaired
 **Decided:** operator, 2026-12-30: "so can we have private/business repo manage its own spec instead of using k3d-manager?", then "yes" to "Shall I plan it this way: move the open items, leave the finished ones, and add the check?"
 **Release:** none: a rule and a check of our own documents, asked by the operator; lands on the open version branch when it is ready
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** dispatch — since 2026-12-30
 **Intent approval words:** "yes" to "Do you approve these two checks, PP-E1 and PP-E2, so that I can move the documents and Luna can build the check?" (checks-998c0812ae)
 **Intent approved:** operator, 2026-12-30
 

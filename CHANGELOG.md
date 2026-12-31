@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A new plan, bug, issue or idea of a private project is refused here and belongs in that project's own repository.
 - The hub no longer opens the local Argo CD address by itself; use the public name. A sandbox renews the certificate of its local address when less than 10 days are left.
 - When the hub is dead, or runs but its alerts do not get out, Hostinger sends an e-mail after about 20 minutes and a text message after about 35. The operator installs it with `make install-hub-heartbeat` on the hub and `make hub-watch`.
 - A build starts only after the operator says yes to exactly these checks.
