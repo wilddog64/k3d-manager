@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The document search database (pgvector) can no longer gain more rights through a setuid program.
 - A critical alert goes to the text message, the mailbox and the private Slack; before, only to the text message.
 - A new plan, bug, issue or idea of a private project is refused here and belongs in that project's own repository.
 - The hub no longer opens the local Argo CD address by itself; use the public name. A sandbox renews the certificate of its local address when less than 10 days are left.

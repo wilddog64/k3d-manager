@@ -1,6 +1,6 @@
 # A dispatched worker can read the whole repository of its project, old branches included
 
-**Status:** OPEN — spec rev 2, 2026-12-30, after the security lead's review
+**Status:** OPEN — spec rev 3, 2026-12-30: rev 2 after the security lead's review, now with the facts of a first build that was not accepted
 **Priority:** P2
 **Severity:** Medium — security: content that a worker of another vendor must not see is in its reach
 **Introduced by:** pre-existing (linked worktrees since the first dispatch)
@@ -28,7 +28,11 @@ A document of such a project said that its builds run from a shallow clone. No s
 | `codex exec resume` with the same profile | denied | denied | denied | writable |
 | `codex sandbox` with the same profile (the probe) | denied | denied | denied | writable |
 
-The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":minimal"="read",":project_roots"={"."="write"},"/opt/homebrew"="read","/Library/Developer/CommandLineTools"="read"}`. Without the last entry the `python3` of Apple does not start. Its temporary files need a `TMPDIR` that the profile lets it write.
+**Exact forms, tried 2026-12-30 with codex-cli 0.180.0 on macOS (use them in the stand-in for codex, with this date in a comment):**
+- Probe: `codex sandbox --permission-profile iso -C CLONE -c 'default_permissions="iso"' -c 'permissions.iso.filesystem={…}' -- COMMAND`. Without `--permission-profile` it ends with an error; `codex sandbox macos` does not exist.
+- Worker: `codex exec … -c 'default_permissions="iso"' -c 'permissions.iso.filesystem={…}'`, no `--permission-profile`, no `--sandbox`, no `--add-dir`.
+- The table: `{":minimal"="read",":project_roots"={"."="write"},"STATE"="write","RUN/spec.md"="read","/opt/homebrew"="read","/Library/Developer/CommandLineTools"="read"}`. An absolute path inside `:project_roots` is refused. `.git` of the clone is then read-only by itself. Without the entry for `RUN/spec.md` the worker cannot read its spec.
+- `git` in the sandbox fails on `~/.gitconfig` unless `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` are set, for the worker and for the probe. Without them the line for the registered git is "denied" for the wrong reason.
 
 ## Change
 
@@ -48,7 +52,17 @@ The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":mini
 
 **Limit, on purpose:** the worker sees the newest commit of its branch, all files. Something that it must not see must not be in that commit.
 
-**Build order, all in one run:** (1) the list and `scripts/lib/dispatch_isolation.sh` with tests of its functions: list, clone, profile, probe, marker check; (2) `start` and `resume` use them; (3) `land`, `status`, `verify`, `abandon`, `close`, `prune`, then the guide. Run the new tests after each step. The size is known: go on until all three are done.
+**Learned from the first build; each point has its own test:**
+- "The command failed" is no proof of "denied". The probe is one sandboxed call of a script that prints one line for each path (`denied NAME` or `readable NAME`: registered file, registered git, worktree root, home, write to `.git/config` of the clone), writes and reads in the clone and in STATE, and ends with `probe complete`. Only the exact full output with exit 0 counts. The 30 seconds cover the whole call with its children.
+- `_dispatch_isolated_project` gives 0 for a listed name, 1 for a name that is not listed, 2 for a wrong list; a test calls it with a listed name of more than one letter.
+- `resume` reads the list each time: a listed project whose run has no `$run/isolation` is refused, with a text that says to abandon and start again. A `start` that reaches the checkout of a listed project without `--project` is refused too.
+- The marker check is in Python: names from `git ls-files -z`, contents as bytes, a symbolic link by its target text and never followed, the file names and the message of the tip as well. A file that cannot be read, and a list with only blank lines, stop the start. No marker text in output or arguments.
+- `land`: after the checks of the clone (parent is the recorded base, one new commit, clean) fetch the commit into the registered checkout as `task/VERSION/SLUG`, make a linked worktree of it at `$run/land`, and let the landing of today work there, rebase on a target that has moved included. On every way out without success remove `$run/land` and the imported branch and leave the clone; a second `land` works.
+- The clone takes over a relative `core.hooksPath` of the registered checkout; an absolute one stops the start.
+- Bash 3.2: `${array[@]+"${array[@]}"}` for arrays that can be empty. For projects that are not listed the arguments of start and resume stay in the order of today.
+- The tests go through `bin/k3dm-codex-dispatch` for start, resume, land, close, prune and abandon, with a bare origin over `file://`, a scratch HOME and the stand-in, not only through the functions.
+
+**Build order, all in one run:** (1) the list, `scripts/lib/dispatch_isolation.sh` and tests of its functions; (2) `start` and `resume`; (3) `land`; (4) `close`, `prune`, `abandon`, `status`; (5) the guide. Run the new test file after each step. Do not run `make test` or `make test-pytest`: they take an hour and your sandbox has no local network, so they say nothing. At the end run `bats scripts/tests/bin/codex_dispatch*.bats` and shellcheck. The size is known: go on until all five are done.
 
 ## Contract readers
 
