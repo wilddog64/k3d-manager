@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A new fixable bug in a system library (glibc, OpenSSL, musl) sends one message for each image; the known list stays silent.
 - The document search database (pgvector) can no longer gain more rights through a setuid program.
 - A critical alert goes to the text message, the mailbox and the private Slack; before, only to the text message.
 - A new plan, bug, issue or idea of a private project is refused here and belongs in that project's own repository.
