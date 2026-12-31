@@ -1,6 +1,6 @@
 # A file that Git ignores in an isolated clone can run outside the sandbox
 
-**Status:** OPEN — spec rev 2, 2026-12-30, five points of the security lead worked in
+**Status:** LANDED — `da4a6b84` on `k3d-manager-v1.52.1`, 2026-12-31 (Luna; two gaps repaired by Claude; CT-E1: 395 tests in both shells, 20 of 20 planted mistakes caught; checked by the security lead before landing)
 **Priority:** P2
 **Severity:** Medium — security: a worker of another vendor could run its own program with the rights of the operator
 **Introduced by:** pre-existing (found while the isolated builds were reviewed; no protected project has been built that way yet)
@@ -9,7 +9,6 @@
 **Prior art:** `docs/bugs/2026-12-30-dispatch-worker-can-read-the-whole-registered-repo.md` (parent: it closes the same way for hook files); the search by meaning was not available, the search by name found no other
 **Triage:** security track, child of the isolated builds; must land before the first build of a listed project
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** dispatch — since 2026-12-31
 **Intent approval words:** "yes" to "Do you approve this check, CT-E1, checks-568e7dc260, so that Luna can build it after the build for protected projects has landed?" (checks-568e7dc260)
 **Intent approved:** operator, 2026-12-31
 

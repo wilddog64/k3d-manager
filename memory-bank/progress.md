@@ -704,3 +704,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-31 Weekly recovery drill: both timers installed by the operator (M2 Sunday 05:00, M4 daily 09:00), checked read only. SD-E3: look after 09:00 on 2027-01-03. GitHub does not start jobs of private repositories (billing); operator: wait for the monthly reset, pay nothing extra.
 - 2026-12-31 A build of a private project has landed and is pushed; `clone-tools` (CT-E1) is with Luna.
 - 2026-12-31 `azure-cli` is off the hub and worker install lists. The shop mesh bug goes to v1.52.2 (operator). Recovery drill started by hand on the locked M2: passed, 9 of 9, 971 seconds; the M4 publishes it at 09:00.
+- 2026-12-31 `clone-tools` (CT-E1) LANDED `da4a6b84`: ignored files of a protected build are deleted and its tools restored before each commit and test run. Builds of listed projects may start after the marker-list check of the security lead; IW-E2 is open.

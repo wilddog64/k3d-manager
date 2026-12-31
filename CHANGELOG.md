@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Before a commit or test run in the closed copy of a protected project, ignored files are deleted and its tools come back from the registered checkout with a checked sha256.
 - The machine setup of the hub and the worker no longer installs `azure-cli`.
 - A worker for a project on `projects-isolated.list` gets a copy with only the newest commit and cannot read the other files of the operator; a test with the real sandbox comes before each start.
 - A new fixable bug in a system library (glibc, OpenSSL, musl) sends one message for each image; the known list stays silent.
