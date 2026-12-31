@@ -712,3 +712,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-31 CI on `f350cc2b` was red in `test (1)`: the new test for a refused commit had no git identity on Linux, so git refused before the hook ran. Test fixed (26 of 26 on Linux and macOS, planted fault red); the protection itself is right. CI of the next push proves it.
 - 2026-12-31 The approved private build is written (Luna's version repaired by Claude), 28 of 28 planted faults red; it waits for the review by the security lead before it lands. BW-E2: a board message arrived by itself after `/clear`; only the restart is open.
 - 2026-12-31 CI on `c27c82e6`: 6 of 7 green; the repaired test is green, `test-python` is red by chance in the embedding counter (new bug doc, P3 proposed). The security lead found no defect in the private build; the second paid review, approved by the operator, runs.
+- 2026-12-31 CI on `a8b6e8fe`: all 7 checks green.
