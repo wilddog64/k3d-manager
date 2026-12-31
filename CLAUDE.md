@@ -4,14 +4,14 @@ Modular Bash utility for managing local Kubernetes dev clusters (Istio, Vault, O
 (Jenkins is a deprecated demo: disabled by default, unsupported.)
 
 **Entry point:** `./scripts/k3d-manager <function> [args]`
-**Current state:** `memory-bank/activeContext.md` and `memory-bank/progress.md`
+**Current state:** `memory-bank/{activeContext,progress}.md`
 **Task specs:** `docs/plans/`
 **Full rule text, precedents and history:** [`docs/process/rules.md`](docs/process/rules.md). Blocks between `shared:` markers are
 identical in `AGENTS.md` and `GEMINI.md`; `bin/k3dm-check-agent-docs` (run by `make test-pytest`) fails on drift, so edit all three.
 
 ## Claude Session Rules
 
-- **Memory-bank update is mandatory and immediate** — after every completed action (spec, PR, dispatch, merge, status change), update `memory-bank/activeContext.md` and `memory-bank/progress.md` before anything else, unasked.
+- **Memory-bank update is mandatory and immediate** — after every completed action (spec, PR, dispatch, merge, status change), update both memory-bank files (above) before anything else, unasked.
 - **PR merge gate** — release PR as a normal PR (never draft); Copilot only on k3d-manager/lib-foundation release PRs and shopping-cart-payment, once; others a blind Neon review; merge after CI green, Copilot addressed, Claude's read-only hub smoke and scope check, and both agent pages approved by hash (`make agent-page-preview`). [more](docs/process/rules.md#pr-creation-gate)
 - **Prove external behaviour before dispatch** — a fix that depends on how an outside tool behaves carries proof from the deployed version (read-only capture, upstream source at the tag, or live probe; host, date, version) before dispatch. [more](docs/process/rules.md#prove-external-behaviour)
 - **Ideas backlog and release grooming** — a new idea is one `docs/ideas.md` row; `/release-groom` (Sunday afternoons) orders bugs, dispatches, releases (5 plans each), roadmap; new work only displaces a not-started plan, plus up to 2 small evidence-tied ideas per groom. [more](docs/process/rules.md#ideas-backlog-and-release-grooming)
@@ -25,15 +25,15 @@ identical in `AGENTS.md` and `GEMINI.md`; `bin/k3dm-check-agent-docs` (run by `m
 - **The hub reads `deploy/hub`** — release-branch config is inert there until `make hub-deploy REF=<commit-ish>` (operator); check `make hub-promote-status` before asking for a live check. [more](docs/process/rules.md#hub-reads-deploy-hub)
 
 ## Environment Constraints
-- **Context Management:** 1M window, auto-compaction at about 368K (`autoCompactWindow` 400000 trial). Run a manual `/compact` at a natural break, never mid-step, before that point. [more](docs/process/rules.md#environment-constraints)
+- **Context Management:** 1M window, auto-compaction at about 368K (`autoCompactWindow` 400000 trial). Run `/compact` at a natural break before that, never mid-step. [more](docs/process/rules.md#environment-constraints)
 
 ## Layout
 ```
 scripts/k3d-manager          # dispatcher
 scripts/lib/                 # core libraries
-scripts/plugins/             # lazy-loaded feature modules
-scripts/etc/                 # config templates and vars (*.yaml.tmpl, vars.sh)
-scripts/tests/               # BATS suites (pure logic only — no cluster mocks)
+scripts/plugins/             # lazy-loaded modules
+scripts/etc/                 # templates and vars (*.yaml.tmpl, vars.sh)
+scripts/tests/               # BATS suites (pure logic, no cluster mocks)
 ```
 
 Provider selected by `CLUSTER_PROVIDER` env var (`orbstack` / `k3d` / `k3s` / `k3s-aws` / `k3s-gcp` / `k3s-az` / `k3s-hostinger`; `k3s-oci` descoped).
