@@ -65,7 +65,7 @@ interface:
   - "**Belongs here:** <reason>"
 ```
 
-## Files (part 2)
+## Files
 
 `scripts/check-private-projects.py`, `scripts/etc/projects-private.list`, `.githooks/pre-commit`, `scripts/tests/bin/test_check_private_projects.py`, `docs/howto/codex-dispatch.md`
 

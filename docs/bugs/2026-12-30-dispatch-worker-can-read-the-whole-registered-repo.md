@@ -1,6 +1,6 @@
 # A dispatched worker can read the whole repository of its project, old branches included
 
-**Status:** OPEN — spec rev 1, 2026-12-30
+**Status:** OPEN — spec rev 2, 2026-12-30, after the security lead's review
 **Priority:** P2
 **Severity:** Medium — security: content that a worker of another vendor must not see is in its reach
 **Introduced by:** pre-existing (linked worktrees since the first dispatch)
@@ -9,7 +9,7 @@
 **Prior art:** `docs/bugs/2026-12-24-worker-shells-read-operator-start-files.md` (related: another thing that workers can read); agent board 2026-12-26, "isolated clone for dispatches", agreed and not built
 **Triage:** security track, no release slot; lands on v1.52.1 if it is ready before the release PR, else on the next version
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** review — since 2026-12-30 (security lead)
+**Waiting on:** operator decision — since 2026-12-30
 **Intent approved:** not yet
 
 ## What happens
@@ -25,6 +25,7 @@ A document of such a project said that its builds run from a shallow clone. No s
 | `codex exec --sandbox workspace-write` (today) | readable | usable | readable | writable |
 | `codex exec` with the profile below | denied | denied | denied | writable |
 | `codex exec resume` with the same profile | denied | denied | denied | writable |
+| `codex sandbox` with the same profile (the probe) | denied | denied | denied | writable |
 
 The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":minimal"="read",":project_roots"={"."="write"},"/opt/homebrew"="read","/Library/Developer/CommandLineTools"="read"}`. Without the last entry the `python3` of Apple does not start. Its temporary files need a `TMPDIR` that the profile lets it write.
 
@@ -37,11 +38,12 @@ The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":mini
    - must be denied: a file of the registered checkout, `git -C <registered checkout> rev-parse HEAD`, the worktree root, the home folder;
    - must work: reading and writing in the clone and in `$run/state`;
    - control without a sandbox: each denied path can be read, so that a wrong path does not count as denied.
-   Anything else, a time limit of 30 seconds included: no worker starts, and the text names the line that failed.
+   The profile comes from one function, for the probe and the worker, so that they cannot differ. Anything else, a time limit of 30 seconds included: no worker starts, and the text names the line that failed.
 5. **`land`:** the one commit comes from the clone into the registered checkout as `task/VERSION/SLUG`. Before: its parent is the recorded base, and the clone holds no other new commit. After this, `land` does the same checks and tests as today. When landed, the clone goes away; when not, it stays for `resume`.
 6. **`status`, `verify`, `abandon`, `close`, `prune`** work with a clone. None of them removes a clone with changes that are not landed, except `abandon`, as today.
 7. Only `--agent codex` for a listed project; the profile is not proven for `agy`.
-8. `docs/howto/codex-dispatch.md`: what the list does, and what it does not protect against.
+8. **Tip check:** `start` and `resume` look for each line of a local list, `~/.config/k3d-manager/isolated-markers.list` (fixed text, not in git, owner only), in the files of the clone. A hit stops the start and names the file and the number of the line in the list, never the text. No list, an empty one, or one that others can read: no start.
+9. `docs/howto/codex-dispatch.md`: what the list does; that only history and other files are shut off, so the newest commit must hold nothing that the worker must not see; that the commit must be pushed, because the clone comes from GitHub.
 
 **Limit, on purpose:** the worker sees the newest commit of its branch, all files. Something that it must not see must not be in that commit.
 
@@ -52,6 +54,7 @@ The profile: `default_permissions="iso"` and `permissions.iso.filesystem={":mini
 | `$run/repo`, `$run/base`, `$run/target` | `start` (`:1339-1346`) | `land` (`:1655-1867`), `abandon` (`:2161-2170`), `close`, `prune` (`:2367`), `status`: no change of meaning |
 | the worktree path | `start` | the same, and `verify`; now it can be a clone, so `git worktree remove` needs the other way |
 | `projects-isolated.list` | the operator, by a pull request | `start`, `resume` |
+| `~/.config/k3d-manager/isolated-markers.list` | the security lead or the operator, by hand | `start`, `resume` |
 
 ## Acceptance
 
@@ -64,6 +67,7 @@ must_not:
   - a worker of a listed project starts when the probe reads one forbidden path, cannot run, or takes too long
   - a worker of a listed project starts with --network, with another agent than codex, or from a linked worktree
   - a list that is missing or wrong means "not listed"
+  - a worker of a listed project starts when a marker is in the newest commit, or without the list of markers; the text of a marker is printed
   - a clone with changes that are not landed is removed by land, close or prune
   - land takes a commit with another parent than the recorded base
 evidence:
@@ -73,10 +77,11 @@ evidence:
     intent: A build for a protected project never starts unless its worker is shut out of the old history and of your other files.
   - id: IW-E2
     kind: live
-    proves: must 1 with the real codex and gpt-6-luna in a scratch project that is listed, start and resume; and the control, the same project not listed, where the probe reads
+    proves: must 1 with the real codex and gpt-6-luna in a scratch project that is listed, start and resume; and the control, the same project not listed, where the probe reads; and that the probe and a run of the worker give the same answer for each forbidden path
     intent: In a real run, Luna sees only the newest copy of a protected project and nothing else of yours.
 interface:
   - scripts/etc/projects-isolated.list
+  - ~/.config/k3d-manager/isolated-markers.list
 ```
 
 ## Files
