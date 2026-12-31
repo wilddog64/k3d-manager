@@ -3,6 +3,20 @@
 APPSET="${BATS_TEST_DIRNAME}/../../etc/argocd/applicationsets/vectordb.yaml"
 MANIFEST_DIR="${BATS_TEST_DIRNAME}/../../etc/argocd/vectordb"
 
+@test "vectordb postgres blocks privilege escalation with the runtime seccomp profile" {
+  local _manifest="${MANIFEST_DIR}/statefulset.yaml"
+
+  run grep -nE '^[[:space:]]+allowPrivilegeEscalation:[[:space:]]*false$' "${_manifest}"
+  [ "${status}" -eq 0 ]
+  run grep -nE '^[[:space:]]+seccompProfile:[[:space:]]*$' "${_manifest}"
+  [ "${status}" -eq 0 ]
+  run grep -nE '^[[:space:]]+type:[[:space:]]*RuntimeDefault$' "${_manifest}"
+  [ "${status}" -eq 0 ]
+
+  run grep -nE '^[[:space:]]+(privileged:[[:space:]]*true|allowPrivilegeEscalation:[[:space:]]*true|capabilities:|runAsUser:)' "${_manifest}"
+  [ "${status}" -eq 1 ]
+}
+
 @test "vectordb ApplicationSet is hub-scoped without an app-cluster selector" {
   run grep -nE 'k3d-manager/role:[[:space:]]*app-cluster|role:[[:space:]]*app-cluster' "${APPSET}"
   [ "${status}" -eq 1 ]
