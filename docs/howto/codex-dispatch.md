@@ -4,6 +4,23 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 `bin/k3dm-codex-dispatch` gives each spec a separate worktree and task branch. Run it from a clean, pushed release branch:
 
+Projects named in `scripts/etc/projects-isolated.list` use a shallow single branch clone with no
+remote. The list must name registered projects, and the operator's
+`~/.config/k3d-manager/isolated-markers.list` must exist, be owner-only, and contain at least one
+marker. Each marker is checked against every tracked file in the newest commit; a hit stops the
+dispatch and reports the file and marker line number without printing the marker text. The same
+isolation profile is probed before start and every resume, with a no-sandbox positive control and a
+30 second limit. Listed projects require `--agent codex`; network access is refused.
+
+Isolation shuts off older history and files outside the clone. The worker can read every file in
+the newest commit, so that commit must not contain anything the worker must not see. The commit
+must be pushed to GitHub before dispatch because the isolated clone is created from the origin.
+Landing imports the one task commit into the registered checkout, runs the usual landing checks in
+a temporary linked worktree, and removes the clone only after a successful landing.
+
+Commits in the clone use the hooks of the approved commit, kept in the run directory where the worker
+cannot write. A commit that changes the hooks directory is never landed, with any option.
+
 Dispatched Codex workers ignore saved Codex rules and cannot ask to leave the sandbox. Tests that need Docker, the cluster, or the Keychain are run by the verifier.
 
 Specs, plans, bugs and issues for a private project belong in that project's repository from the first line. When a document in this repository mentions a listed project in its filename or first heading, add a header line `**Belongs here:** <reason>` with at least three words explaining why the document belongs here. New ideas rows use the same line in the row. The pre-commit check reads `scripts/etc/projects-private.list`; keep each repository name and its aliases there. Project names elsewhere in a document's body are allowed.

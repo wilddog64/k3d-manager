@@ -1,4 +1,9 @@
 # shellcheck disable=SC2034,SC2154
+# The real list names a project that no scratch registry holds, so each test starts with an empty list of its own.
+if [[ -n "${BATS_TEST_TMPDIR:-}" ]]; then
+  export K3DM_ISOLATED_PROJECTS_LIST="$BATS_TEST_TMPDIR/projects-isolated.list"
+  : >"$K3DM_ISOLATED_PROJECTS_LIST"
+fi
 setup() {
   unset K3DM_TEST_LOCK K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR K3DM_TEST_LOCK_WAIT K3DM_TEST_LOCK_HELD K3DM_FAST_GATE_LOCKED
   export K3DM_DISPATCH_PRIOR_ART=0
