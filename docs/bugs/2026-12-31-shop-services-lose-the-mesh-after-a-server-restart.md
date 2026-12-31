@@ -1,11 +1,12 @@
 # After a restart of the Hostinger server the shop services do not answer over the mesh
 
 **Status:** OPEN — the shop works again since 2026-12-31 (three services restarted by the operator); the cause is not repaired
-**Priority:** P2 (proposed): the shop's products, orders and basket failed for about 11 hours; workaround: restart the three services
+**Priority:** P2: the shop's products, orders and basket failed for about 11 hours; workaround: restart the three services
 **Introduced by:** unknown
 **Introducing change reviewed:** unknown
 **Should have been caught by:** live check
-**Waiting on:** operator decision
+**Waiting on:** spec — since 2026-12-31
+**Target:** the next bug-fix release after v1.52.1 (operator, 2026-12-31: "then we can leave for the next bug fix")
 **Severity:** demo shop unusable, databases untouched
 **Prior art:** `docs/bugs/2026-10-20-hostinger-multi-service-502-kubernetes-api-timeouts.md` (by name; another cause); the similarity search was unavailable (Keychain locked for the session)
 
