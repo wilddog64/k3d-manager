@@ -1,11 +1,10 @@
 # A test of the approval check fails from the first day of its new rule
 
-**Status:** LANDED — with this commit, 2026-12-30 (Claude, test only)
+**Status:** LANDED — `22e79380`, 2026-12-30 (Claude, test only; CI run on this commit: 7 of 7 checks green)
 **Priority:** P1: from 2026-12-31 00:00 UTC every CI run of every branch is red, and `make hub-deploy` refuses
 **Introduced by:** `cd45d709` (approval source rule, v1.52.1)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-30 (CI on the pushed commit)
 **Prior art:** `docs/bugs/2026-11-08-spec-intent-test-unused-import-fails-ci-lint.md` (same test file, other cause)
 
 ## What happened

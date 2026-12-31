@@ -1,13 +1,15 @@
 # The browser certificate of Argo CD on the hub is expired, and nothing renews it
 
-**Status:** LANDED — 5028c265, 2026-12-30 (Luna; verified by Claude: AC-E1 green in Bash 5, 6 of 6 planted mistakes caught; in Bash 3.2 the same 55 tests fail as before, because `vault.sh` needs Bash 4, and the new freshness test is in one of these files); AC-E2 on the hub open
+**Status:** LIVE-VERIFIED — `5028c265`, 2026-12-30 (Luna; verified by Claude: AC-E1 green in Bash 5, 6 of 6 planted mistakes caught; in Bash 3.2 the same 55 tests fail as before, because `vault.sh` needs Bash 4, and the new freshness test is in one of these files); AC-E2 passed on the hub
+**Fix commit:** `5028c265`
+**Live evidence:** 2026-12-30 · run argocd-local-address-ac-e2 · env hub · scenario AC-E2 · commit 22e79380 · proves fix
+**Evidence file:** [`docs/assets/2026-12-30-argocd-local-address-live-ac-e2.txt`](../assets/2026-12-30-argocd-local-address-live-ac-e2.txt)
 **Priority:** P2 (raised from P3 on 2026-12-30: the security lead calls it a security finding, and these are never below P2) — a local address only, the public name has its own certificate
 **Introduced by:** `82c1d9c8` (v1.43.14) for the Hostinger provider; `bin/cluster-refresh:497` has the same condition
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** live check — since 2026-12-30
 **Intent approval words:** "yes" to "Do you approve these two checks, AC-E1 and AC-E2, so that the build can start?" (checks-af6d071cd2)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** exact slug and identifiers (`18443`, `argocd-browser-https-tls` with "expire"/"renew") searched, docs/bugs/2026-11-06-hostinger-refresh-skips-argocd-keycloak-browser-agents.md read: it brought this code, other cause; similarity search not run

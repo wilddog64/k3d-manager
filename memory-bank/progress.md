@@ -690,3 +690,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 Argo CD local address: LANDED 5028c265, AC-E1 done; waits for hub deploy and AC-E2 by the operator. Check for private documents (private-projects-check) is being built by Luna; protected-build spec rev 2 waits for the operator's card.
 - 2026-12-30 CI red from 2026-12-31 00:00 UTC because of a date in one test of the approval check: repaired (test only), bug doc written. The hub deploy of the Argo CD repair waits for green CI on the new commit.
 - 2026-12-30 Check for private documents LANDED a115c222. New bug: critical alerts depend on a text message that can be hours late (one took 9 h today); a second way waits for the operator's answer.
+- 2026-12-30 Argo CD local address LIVE-VERIFIED on the hub (deploy/hub 22e79380). Critical alerts in three ways: CW-E1, CW-E2 approved, Luna builds (slug critical-alert-ways).

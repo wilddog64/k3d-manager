@@ -8,8 +8,9 @@
 **Triage:** patch → v1.52.1
 **Decided:** operator, 2026-12-30: "yes" to "Should critical alerts also go to your normal mailbox and your private Slack?"
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** operator decision — since 2026-12-30
-**Intent approved:** not yet
+**Waiting on:** dispatch — since 2026-12-30
+**Intent approval words:** "yes" to "Do you approve these two checks, CW-E1 and CW-E2, so that Luna can build the extra ways for critical alerts?" (checks-2eafc409e2)
+**Intent approved:** operator, 2026-12-30
 **Prior art:** `docs/bugs/2026-12-29-an-urgent-alert-waits-five-minutes-and-has-one-way.md` — it gave alerts with `delivery=urgent` a second way; the other critical ones were left out
 
 ## What happened
