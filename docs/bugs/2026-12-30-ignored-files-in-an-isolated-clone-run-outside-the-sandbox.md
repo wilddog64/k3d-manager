@@ -1,0 +1,74 @@
+# A file that Git ignores in an isolated clone can run outside the sandbox
+
+**Status:** OPEN — spec, 2026-12-30
+**Priority:** P2
+**Severity:** Medium — security: a worker of another vendor could run its own program with the rights of the operator
+**Introduced by:** pre-existing (found while the isolated builds were reviewed; no protected project has been built that way yet)
+**Should have been caught by:** spec
+**Introducing change reviewed:** yes (security lead)
+**Prior art:** `docs/bugs/2026-12-30-dispatch-worker-can-read-the-whole-registered-repo.md` (parent: it closes the same way for hook files); the search by meaning was not available, the search by name found no other
+**Triage:** security track, child of the isolated builds; must land before the first build of a listed project
+**Branch:** `k3d-manager-v1.52.1`
+**Waiting on:** operator decision — since 2026-12-30
+
+## What happens
+
+The worker can write every file in its clone. A file that Git ignores does not show in a diff or in `git status`. Two kinds of such files run outside the sandbox, when the verifier works in the clone:
+
+- the pre-commit hook of `security-checks` starts `tools/gitleaks` (`.gitignore:4` ignores `tools/`);
+- a test run loads caches such as `__pycache__`.
+
+The security lead decided on 2026-12-30: restore the ignored tools from the registered checkout before each commit or test run, refuse on any doubt, and keep the tools in a list.
+
+## Change
+
+1. **`scripts/etc/clone-tools.list`** (new): `project|path|sha256`, one tool on each line. First line: `security-checks|tools/gitleaks|ba52fb1bfabbcde42f032afad3d6e0b19dff8ed105229a16e7caa338bbc0e84f` (8.30.1, the binary in the registered checkout, 2026-12-30). A new version of a tool needs a change of this line.
+2. **`bin/k3dm-codex-dispatch clone-tools --slug S [--version V]`** (new), only for a run with `$run/isolation` whose worker has ended:
+   1. delete every ignored file in the clone: `git clean -ffdX`, with the hooks and settings that the dispatcher made;
+   2. for each line of the project: refuse when a part of the path in the clone is a symbolic link; copy the file from the registered checkout to a new file beside the target, compare the sha256 of the copy, move it into place with mode 0755;
+   3. print the names of the files that were deleted, at most 20, and the tools that were restored.
+   Any failure, a list that is missing or wrong, or a worker that still runs: exit 2, and the tool is not in the clone.
+3. **The commit does it by itself.** At `start` the hooks of the base go to `$run/hooks-base`; `$run/hooks/pre-commit` is a small file of the dispatcher that runs `clone-tools` for this run and then, only on success, the base hook with the same arguments. Every other hook of the base is copied as it is today. A base without a pre-commit hook gets the small file too.
+4. `docs/howto/codex-dispatch.md`: run `clone-tools` before a test run in such a clone, after you have read the whole diff.
+
+A file that Git does not ignore needs nothing new: `land` refuses a clone with uncommitted files, and the diff shows it.
+
+## Contract readers
+
+| What | Writer | Readers |
+|---|---|---|
+| `$run/hooks` | `_dispatch_isolated_hooks_pin` in `scripts/lib/dispatch_isolation.sh` | git, by `core.hooksPath` of the clone |
+| `scripts/etc/clone-tools.list` | the operator, by a pull request | `clone-tools` |
+| `tools/gitleaks` in the registered checkout | `bin/install-gitleaks` of security-checks | `clone-tools`, the pre-commit hook of security-checks |
+
+## Acceptance
+
+```yaml
+must:
+  - a commit in an isolated clone runs the tool of the registered checkout, also when the worker left another file in its place
+  - clone-tools removes every ignored file in the clone and names what it removed
+  - a project without a line in the list commits as before, after the ignored files are removed
+must_not:
+  - a file that the worker wrote and that Git ignores is started by a commit in the clone
+  - a commit is made when a tool is missing in the registered checkout, has another sha256, or when the list is missing or wrong
+  - clone-tools writes or deletes a file outside the clone, also when the worker put a symbolic link there
+  - clone-tools works while the worker still runs, or on a run that is not isolated
+evidence:
+  - id: CT-E1
+    kind: offline
+    proves: all must and must_not in Bash 5 and Bash 3.2, with scratch repositories; each must_not red with a planted mistake
+    intent: A program that a worker hid in its copy of a protected project never runs on your computer when we commit there.
+interface:
+  - bin/k3dm-codex-dispatch clone-tools
+  - scripts/etc/clone-tools.list
+```
+
+## Files
+
+`bin/k3dm-codex-dispatch`, `scripts/lib/dispatch_isolation.sh`, `scripts/etc/clone-tools.list`, `docs/howto/codex-dispatch.md`, `scripts/tests/bin/codex_dispatch_isolated.bats`
+
+## What not to do
+
+- No change in the security-checks repository.
+- No option that skips a check.
+- No test uses the real registered checkouts or the real gitleaks.
