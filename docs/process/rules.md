@@ -315,6 +315,11 @@ the ref, sets the key, posts to the webhook), marked `writer`, with what happens
 Precedent: the same deploy-ref change missed the CVE promoter (`app-cve-scan.sh:514-591`), which commits pins to the
 branch its app tracks; `make hub-promote` would have discarded them
 (`docs/bugs/2026-11-10-hub-promote-discards-cve-promoter-commits.md`).
+**When it runs, and as whom (operator, 2026-12-31).** For each written thing that can be executed (a git hook, a script,
+a tool or cache that Git ignores, a build file, a scheduled job), the list also says when it runs and with whose
+rights. The writer alone does not show the risk: a write inside a sandbox looks harmless until the file runs outside
+it, later, with the operator's rights. Precedent: an ignored tool in a worker's clone, run by the verifier's tests. The
+idea came from a reader's comment on an article.
 
 <a id="test-controls"></a>
 ### Test controls
