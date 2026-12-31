@@ -9,6 +9,9 @@ Zero trust here means: never trust the network or the caller; every request is c
 only the access it needs, and every access leaves a record. We reach it in steps; each step becomes an ordinary spec
 (Acceptance, intents, Neon high review, operator approval for live changes) when it starts.
 
+**See also:** [Agent threat model](agent-threat-model.md) — the agents themselves (actor, channel, outcome, boundary,
+and whether each boundary is a technical gate or discipline-only), beside this page's identities, networks and cluster.
+
 ## Status
 
 | # | Step | Our equivalent of the AWS control | State | Current item |
