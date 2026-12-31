@@ -7,7 +7,7 @@
 
 **Can finish next session**
 
-1. **CI** of the last push of `k3d-manager-v1.52.1`: look at all checks on the head. `f350cc2b` was red in one test that had no git identity on Linux; fixed and pushed on 2026-12-31, the new run must be green. owner: Claude, by 2027-01-01.
+1. **CI** of the last push of `k3d-manager-v1.52.1`: look at all checks on the head. `f350cc2b` was red in one test that had no git identity on Linux; fixed, green on `c27c82e6`. There `test-python` was red by chance (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`); the run of the next push must be green in all 7. owner: Claude, by 2027-01-01.
 2. **ai-stock, backup part 2:** approved and built 2026-12-31 (private notes); waits for the review by the security lead, then the landing. owner: Claude, by 2027-01-03.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.

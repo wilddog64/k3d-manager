@@ -1,6 +1,6 @@
 # Bug: the test for a refused commit has no git identity, so it is red on Linux
 
-**Status:** LANDED — on `k3d-manager-v1.52.1`, 2026-12-31 (Claude; test only)
+**Status:** LANDED — `c27c82e6` on `k3d-manager-v1.52.1`, 2026-12-31 (Claude; test only)
 **Priority:** P1 (CI of the release branch is red; the protection itself works)
 **Branch:** `k3d-manager-v1.52.1`
 **Introduced by:** da4a6b84
@@ -26,4 +26,4 @@ Reproduced on 2026-12-31 in a container `ubuntu:24.04` (git 2.43.0): "fatal: una
 
 - Linux container: 26 of 26. macOS, bash 5: 26 of 26.
 - Planted fault, in the Linux container: the hook goes on after a refusal of `clone-tools` (`|| true`). The test is red.
-- CI on the pushed head: see the memory bank.
+- CI on `c27c82e6`, 2026-12-31: `test (1)` is green. (`test-python` was red for another reason: `docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`.)
