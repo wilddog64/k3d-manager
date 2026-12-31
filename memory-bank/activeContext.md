@@ -7,7 +7,7 @@
 
 **Can finish next session**
 
-1. **CI** of the last push of `k3d-manager-v1.52.1`: look at all checks on the head. Running when this was written. owner: Claude, by 2027-01-01.
+1. **CI** of the last push of `k3d-manager-v1.52.1`: look at all checks on the head. `f350cc2b` was red in one test that had no git identity on Linux; fixed and pushed on 2026-12-31, the new run must be green. owner: Claude, by 2027-01-01.
 2. **ai-stock, backup part 2:** approved, build started 2026-12-31 (private notes); next: check it, review by the security lead, landing. owner: Claude, by 2027-01-03.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.

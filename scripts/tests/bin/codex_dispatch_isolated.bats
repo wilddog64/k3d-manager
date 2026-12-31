@@ -190,22 +190,28 @@ EOF
   run start_isolated refused-tool-commit
   [ "$status" -eq 0 ]; workers_ended
   task="$K3DM_WORKTREE_ROOT/v0.0.1/refused-tool-commit"; base="$(git -C "$task" rev-parse HEAD)"
+  # Without an identity git refuses before the hook runs (Linux), and the refusal proves nothing.
+  git -C "$task" config user.email test@example.com; git -C "$task" config user.name Test
   mkdir -p "$task/tools"; printf '#!/bin/sh\necho worker-tool-ran >>"%s"\n' "$BATS_TEST_TMPDIR/commit-tool-ran" >"$task/tools/gitleaks"
   printf 'change\n' >"$task/a.txt"; git -C "$task" add a.txt
   printf 'security-checks|tools/gitleaks|%064d\n' 1 >"$K3DM_CLONE_TOOLS_LIST"
   run git -C "$task" commit -m bad-digest
+  [[ "$output" == *'clone-tools refused: '*'registered tool sha256 mismatch'* ]]
   [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]; [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]
   rm "$PROJECT/tools/gitleaks"
   printf 'security-checks|tools/gitleaks|%s\n' "$digest" >"$K3DM_CLONE_TOOLS_LIST"
   mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"
   run git -C "$task" commit -m missing-registered-tool
+  [[ "$output" == *'clone-tools refused: '*'registered tool missing'* ]]
   [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]; [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]
   mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"; rm "$K3DM_CLONE_TOOLS_LIST"
   run git -C "$task" commit -m missing-list
+  [[ "$output" == *'clone-tools refused: '*'No such file'* ]]
   [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]
   [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]; [ ! -e "$task/tools/gitleaks" ]
   mkdir -p "$task/tools"; printf 'worker\n' >"$task/tools/gitleaks"; printf 'invalid-list-entry\n' >"$K3DM_CLONE_TOOLS_LIST"
   run git -C "$task" commit -m malformed-list
+  [[ "$output" == *'clone-tools refused: '*'invalid clone-tools list line'* ]]
   [ ! -e "$task/tools/gitleaks" ]
   [ "$status" -ne 0 ]; [ "$(git -C "$task" rev-parse HEAD)" = "$base" ]; [ ! -e "$BATS_TEST_TMPDIR/commit-tool-ran" ]
 }
