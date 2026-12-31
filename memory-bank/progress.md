@@ -707,3 +707,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-31 `clone-tools` (CT-E1) LANDED `da4a6b84`: ignored files of a protected build are deleted and its tools restored before each commit and test run. Builds of listed projects may start after the marker-list check of the security lead; IW-E2 is open.
 - 2026-12-31 The private repository `tw-stock-demo` is now `ai-stock`: renamed on GitHub by the operator, folder and lists here changed by Claude. The old folder name stays as a link until the next raptor install.
 - 2026-12-31 Session handoff written; the one before is in `memory-bank/archive/activeContext-2026-12-31.md`.
+- 2026-12-31 BW-E2, first half seen live: `/clear` loaded the handoff, the new session has its name, the old waiter still belongs to it. Open: a board message that arrives, and a restart.

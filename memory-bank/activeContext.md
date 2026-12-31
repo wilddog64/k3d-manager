@@ -2,7 +2,7 @@
 
 - **Read first, private:** `~/.local/share/k3d-manager/private-notes/2026-12-31-handoff-private.md`: ai-stock, raptor, t-rex, the article, the work with Opus 4.8. This repo is public: copy nothing from it.
 - **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English, short answers, facts first, one question last. **One question is open:** the backup approval has a new code after the rename (private notes); ask it first.
-- **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only; the old one may still run). Make the two reminders again if CronList does not show them (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet). Record that `/clear` loaded this handoff: it is the live check BW-E2.
+- **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only; the old one may still run). Make the two reminders again if CronList does not show them (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet). BW-E2: the `/clear` half is seen live and recorded (2026-12-31); a board message that arrives and a restart are open.
 - **Approvals:** `start` accepts an operator approval only when the question showed the code (`make approval-code SPEC=<path> NAME=<project>:<path>`) and the next message was a plain yes. One code in a question; do not write the code again before the start.
 
 **Can finish next session**

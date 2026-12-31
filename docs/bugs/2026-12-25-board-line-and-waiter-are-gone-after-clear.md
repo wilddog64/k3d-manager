@@ -9,7 +9,8 @@
 **Introduced by:** pre-existing (the line above the prompt is from 2026-12-23)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
-**Waiting on:** live check — since 2026-12-29 (BW-E2, at the next `/clear` and restart)
+**Waiting on:** live check — since 2026-12-29 (BW-E2: the restart half, and a first board message that arrives after `/clear`)
+**Live check so far:** 2026-12-31, m4, after `/clear`: the handoff was loaded, the new session number stands in the names file as `k3dm`, and the waiter from before runs below the same `claude` process, so the hook gave no text. Not seen yet: a message that arrives, and a restart.
 **Intent approved:** standing approval, 2026-12-29
 **Intent approval words:** all four points hold: one commit undoes it; no live system, a hook of this repository; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** `docs/bugs/2026-12-25-clear-hook-loads-the-same-handoff-for-every-agent.md` — same moment, other topic (which handoff is loaded); exact-slug search of `docs/bugs/` and `docs/issues/`; similarity search not available on the m4 (login keychain locked over ssh)
