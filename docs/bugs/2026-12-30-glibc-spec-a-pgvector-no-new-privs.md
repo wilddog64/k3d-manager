@@ -1,6 +1,6 @@
 # Spec A — the vectordb (pgvector) pod gets no_new_privs
 
-**Status:** LANDED — `48cbc565`, 2026-12-30 (Luna; verified by Claude: 17 tests in both shells, 4 of 4 planted mistakes caught); live check after a hub deploy open
+**Status:** LANDED — `48cbc565`, 2026-12-30 (Luna; offline-tested by Claude: 17 tests in both shells, 4 of 4 planted mistakes caught; independently verified by the security lead, 2026-12-30); live check after a hub deploy open
 **Priority:** P2
 **Introduced by:** pre-existing — the vectordb StatefulSet never set a container securityContext.
 **Should have been caught by:** review
@@ -50,7 +50,7 @@ evidence:
   - id: E1
     proves: A1, A2, A3, N1
     offline: true
-    run: make test-bats BATS=scripts/tests/plugins/argocd_vectordb.bats
+    run: bats scripts/tests/plugins/argocd_vectordb.bats
     control: On pre-fix statefulset.yaml the new assertion is red (allowPrivilegeEscalation is absent).
     intent: Prove the vectordb pod template blocks privilege escalation, and that the test has teeth on the unfixed manifest.
   - id: E2
