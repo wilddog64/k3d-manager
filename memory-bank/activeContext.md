@@ -10,7 +10,7 @@
 **Can finish next session**
 
 1. **CI:** green on `5bb6dbe6` (2026-12-31). Look again at the head right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude.
-2. **ai-stock, backup part 2:** landed 2026-12-31 after both reviews (private notes). Next: the live check with the operator. owner: Claude with the operator, by 2027-01-03.
+2. **ai-stock, backup part 2:** landed 2026-12-31 after both reviews (private notes). The live check with made-up data passed (operator, 2026-12-31) and found one fault in our installer. Next: repair it, then the check on the real server, with its own yes. owner: Claude, by 2027-01-03.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.
    - Record WD-E2 as shown live: the Slack message of 2026-12-30 "webhook is up, but its health report is late" and the `health report slow` line in the webhook log.
