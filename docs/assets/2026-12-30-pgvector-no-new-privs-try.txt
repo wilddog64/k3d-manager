@@ -1,0 +1,20 @@
+artifact: the pinned pgvector image with no_new_privs
+environment: M4, Docker (OrbStack, arm64), 2026-12-30; a scratch volume and a random password, both removed
+command: docker run --security-opt no-new-privileges, on an empty and on a filled volume; control without the option
+rc: 0
+---
+docker.io/pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78e
+== empty volume, with the setting: ready after about 3s; NoNewPrivs: 1; server user postgres
+rows 1, nearest 1
+setuid program run by postgres gets uid: no root
+error lines in the log: 0
+== same volume again, with the setting: ready after about 2s; NoNewPrivs: 1; server user postgres
+rows 2, nearest 1
+setuid program run by postgres gets uid: no root
+error lines in the log: 2
+== control, without the setting: ready after about 1s; NoNewPrivs: 0; server user postgres
+rows 3, nearest 1
+setuid program run by postgres gets uid: euid=0(root)
+error lines in the log: 0
+k3dm-nnp
+0

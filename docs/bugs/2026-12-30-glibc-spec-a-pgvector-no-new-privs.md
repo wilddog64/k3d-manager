@@ -7,7 +7,9 @@
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-12-30
 **Prior art:** the finding doc `2026-12-30-glibc-cve-2026-136270-privesc-no-no-new-privs.md` (same day) — this is its Spec A.
-**Intent approved:** (pending operator)
+**Intent approval words:** "yes" to "Do you approve these two checks, E1 and E2, so that Luna can build the protection for the document search database?" (checks-8b42572f11)
+**Intent approved:** operator, 2026-12-30
+**Proof before the build:** the pinned image starts with `no_new_privs` on an empty and on a filled volume, and a setuid program stays without root; without it, root: [`docs/assets/2026-12-30-pgvector-no-new-privs-try.txt`](../assets/2026-12-30-pgvector-no-new-privs-try.txt)
 
 ## What
 The vectordb pod (`scripts/etc/argocd/vectordb/statefulset.yaml`) runs with no container `securityContext`, so Kubernetes leaves privilege escalation allowed (the default). That is the one open leg of the glibc local-privesc class for this image. Setting `allowPrivilegeEscalation: false` puts `no_new_privs` on the container, which stops a setuid program from raising privileges — so the escalation route is closed even while the image's glibc is still the old one. `seccompProfile: RuntimeDefault` is added with it (safe for Postgres; it does not block the first-boot chown).
