@@ -9,7 +9,9 @@
 **Prior art:** `docs/bugs/2026-12-30-dispatch-worker-can-read-the-whole-registered-repo.md` (parent: it closes the same way for hook files); the search by meaning was not available, the search by name found no other
 **Triage:** security track, child of the isolated builds; must land before the first build of a listed project
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** operator decision — since 2026-12-30
+**Waiting on:** dispatch — since 2026-12-31
+**Intent approval words:** "yes" to "Do you approve this check, CT-E1, checks-568e7dc260, so that Luna can build it after the build for protected projects has landed?" (checks-568e7dc260)
+**Intent approved:** operator, 2026-12-31
 
 ## What happens
 
