@@ -5,10 +5,14 @@ are the explicit exits. Warning alerts now have a general `severity = warning` e
 named warning allowlist, so the allowlist keeps its faster timing while unnamed warnings still
 reach `platform-warning`.
 
-Rules labeled `delivery: urgent` route to `urgent` after 30 seconds. They go to the SMS gateway
-and, when the Hub-only Slack incoming webhook is configured, to the operator's private Slack
-conversation. Missing or invalid Slack configuration leaves SMS delivery in place. Other critical
-alerts keep the existing five-minute wait. Enter the private webhook with `make alertmanager-slack-secret`; the value is stored only in Hub Vault and is not backed up to Keychain.
+Rules labeled `delivery: urgent` route to `urgent` after 30 seconds. They go to the SMS gateway,
+the operator's Gmail address, and, when the Hub-only Slack incoming webhook is configured, the
+operator's private Slack conversation. Other critical alerts use the same three ways through
+`sms-critical` and keep the existing five-minute wait. Both mail destinations request resolved
+notifications. Missing or invalid Slack configuration leaves mail and text delivery in place for
+both receivers; the renderer adds Slack to both or neither. Enter the private webhook with
+`make alertmanager-slack-secret`; the value is stored only in Hub Vault and is not backed up to
+Keychain. The renderer reads it only for the Hub context.
 
 The rendered route tree is what matters. The template in
 `scripts/etc/prometheus/alertmanager.yaml.tmpl` becomes the generated Secret named
@@ -40,7 +44,7 @@ The renderer also refuses success when an Alertmanager CR names a missing `confi
 | A warning is firing but no notification is queued | The generated route tree has no `severity = warning` child route | Reapply the observability template and inspect the generated Secret |
 | The generated tree has a null root and no children | The generated Secret is stale or was generated from the operator fallback | Restore the referenced config Secret, re-render, and verify the generated route tree |
 | Alertmanager shows notification attempts but no message arrived | SMTP logs, recipient address, and provider delivery status | Fix the SMTP or recipient-side failure; configuration alone cannot prove receipt |
-| An urgent alert did not appear in Slack | Check for the warning naming `secret/k3d-manager/alertmanager-slack`, then rerun `make alertmanager-slack-secret` on the Hub | SMS remains available while Slack is unconfigured |
+| A critical or urgent alert did not appear in Slack | Check for the warning naming `secret/k3d-manager/alertmanager-slack`, then rerun `make alertmanager-slack-secret` on the Hub | Mail and text remain available while Slack is unconfigured |
 
 ## When the webhook refuses Alertmanager
 

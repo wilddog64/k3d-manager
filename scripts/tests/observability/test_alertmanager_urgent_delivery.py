@@ -39,12 +39,20 @@ def test_urgent_route_has_fast_timing_without_changing_existing_routes() -> None
     assert routes.index(urgent) == routes.index(next(route for route in routes if route["receiver"] == "null")) + 1
 
 
-def test_base_config_is_valid_without_slack_and_urgent_keeps_sms() -> None:
+def test_base_config_is_valid_without_slack_and_critical_receivers_keep_sms_and_mail() -> None:
     config = yaml.safe_load(TEMPLATE.read_text())
+    for name in ("sms-critical", "urgent"):
+        receiver = next(item for item in config["receivers"] if item["name"] == name)
+        assert [item["to"] for item in receiver["email_configs"]] == [
+            "${ALERTMANAGER_SMS_GATEWAY}", "${ALERTMANAGER_GMAIL_FROM}"
+        ]
+        assert all(item["send_resolved"] is True for item in receiver["email_configs"])
+        assert "slack_configs" not in receiver
     urgent = next(receiver for receiver in config["receivers"] if receiver["name"] == "urgent")
     assert urgent["email_configs"][0]["send_resolved"] is True
     assert "slack_configs" not in urgent
     assert "# slack for urgent alerts" in TEMPLATE.read_text()
+    assert TEMPLATE.read_text().count("# slack for urgent alerts") == 2
 
 
 def test_optional_slack_fragment_names_alert_state_summary_description_and_resolution() -> None:
@@ -97,20 +105,30 @@ BAD_URLS = {
 }
 
 
-def render(tmp_path: Path, slack_url: str | None, context: str = "k3d-k3d-cluster", apply_status: int = 0):
+def render(
+    tmp_path: Path, slack_url: str | None, context: str = "k3d-k3d-cluster", apply_status: int = 0,
+    script_root: Path | None = None,
+):
     out = tmp_path / "alertmanager.yaml"
     slack = "" if slack_url is None else json.dumps({"data": {"data": {"url": slack_url}}})
     env = {**os.environ, "OUT": str(out), "SLACK_JSON": slack, "APPLY_STATUS": str(apply_status)}
     result = subprocess.run(
-        ["bash", "-c", RENDER, "_", str(REPO_ROOT / "scripts"), context], env=env, text=True, capture_output=True
+        ["bash", "-c", RENDER, "_", str(script_root or REPO_ROOT / "scripts"), context],
+        env=env, text=True, capture_output=True,
     )
     return result, out
 
 
-def test_a_good_address_adds_the_block_and_a_bad_one_only_a_warning(tmp_path: Path) -> None:
+def test_a_good_address_adds_slack_to_both_receivers_and_a_bad_one_only_warns(tmp_path: Path) -> None:
     result, out = render(tmp_path, GOOD_URL)
     assert result.returncode == 0, result.stderr
-    urgent = next(item for item in yaml.safe_load(out.read_text())["receivers"] if item["name"] == "urgent")
+    config = yaml.safe_load(out.read_text())
+    for name in ("sms-critical", "urgent"):
+        receiver = next(item for item in config["receivers"] if item["name"] == name)
+        assert len(receiver["email_configs"]) == 2
+        assert receiver["email_configs"][1]["to"] == "a@example.invalid"
+        assert receiver["slack_configs"][0]["api_url"] == GOOD_URL
+    urgent = next(item for item in config["receivers"] if item["name"] == "urgent")
     assert urgent["slack_configs"][0]["api_url"] == GOOD_URL and urgent["email_configs"]
     assert "WARN" not in result.stdout and GOOD_URL not in result.stdout + result.stderr
     for name, url in {"no entry": None, **BAD_URLS}.items():
@@ -118,10 +136,67 @@ def test_a_good_address_adds_the_block_and_a_bad_one_only_a_warning(tmp_path: Pa
         assert result.returncode == 0, name
         assert "slack_configs" not in out.read_text() and yaml.safe_load(out.read_text()), name
         assert result.stdout.count("WARN") == 1 and "alertmanager-slack" in result.stdout, name
+        assert "critical and urgent alerts will use mail and text message only" in result.stdout, name
+        config = yaml.safe_load(out.read_text())
+        for receiver_name in ("sms-critical", "urgent"):
+            receiver = next(item for item in config["receivers"] if item["name"] == receiver_name)
+            assert [item["to"] for item in receiver["email_configs"]] == [
+                "s@example.invalid", "a@example.invalid"
+            ], name
         assert not url or url not in result.stdout + result.stderr, name
     for context in ("ubuntu-k3s", "ubuntu-hostinger"):
         result, out = render(tmp_path, GOOD_URL, context)
         assert result.returncode == 0 and "slack_configs" not in out.read_text() and "WARN" not in result.stdout
+        config = yaml.safe_load(out.read_text())
+        for name in ("sms-critical", "urgent"):
+            receiver = next(item for item in config["receivers"] if item["name"] == name)
+            assert receiver["email_configs"][1]["to"] == "a@example.invalid"
+
+
+def test_missing_one_slack_marker_leaves_both_receivers_without_slack(tmp_path: Path) -> None:
+    script_root = tmp_path / "scripts"
+    (script_root / "plugins").mkdir(parents=True)
+    (script_root / "etc/prometheus").mkdir(parents=True)
+    (script_root / "plugins/observability.sh").write_text(
+        (REPO_ROOT / "scripts/plugins/observability.sh").read_text()
+    )
+    template = TEMPLATE.read_text()
+    marker = "    # slack for urgent alerts\n"
+    if template.count(marker) == 1:
+        template = template.replace(marker, marker + marker, 1)
+    template = template.replace(marker, "", 1)
+    (script_root / "etc/prometheus/alertmanager.yaml.tmpl").write_text(template)
+    (script_root / "etc/prometheus/alertmanager-urgent-slack.yaml.tmpl").write_text(SLACK_FRAGMENT.read_text())
+
+    result, out = render(tmp_path, GOOD_URL, script_root=script_root)
+    assert result.returncode == 0
+    config = yaml.safe_load(out.read_text())
+    assert all("slack_configs" not in item for item in config["receivers"])
+    assert "critical and urgent alerts will use mail and text message only" in result.stdout
+    for name in ("sms-critical", "urgent"):
+        receiver = next(item for item in config["receivers"] if item["name"] == name)
+        assert len(receiver["email_configs"]) == 2
+
+
+def test_missing_slack_fragment_keeps_both_receivers_without_slack(tmp_path: Path) -> None:
+    script_root = tmp_path / "scripts"
+    (script_root / "plugins").mkdir(parents=True)
+    (script_root / "etc/prometheus").mkdir(parents=True)
+    (script_root / "plugins/observability.sh").write_text(
+        (REPO_ROOT / "scripts/plugins/observability.sh").read_text()
+    )
+    (script_root / "etc/prometheus/alertmanager.yaml.tmpl").write_text(TEMPLATE.read_text())
+
+    result, out = render(tmp_path, GOOD_URL, script_root=script_root)
+    assert result.returncode == 0
+    config = yaml.safe_load(out.read_text())
+    assert all("slack_configs" not in item for item in config["receivers"])
+    assert "critical and urgent alerts will use mail and text message only" in result.stdout
+    for name in ("sms-critical", "urgent"):
+        receiver = next(item for item in config["receivers"] if item["name"] == name)
+        assert [item["to"] for item in receiver["email_configs"]] == [
+            "s@example.invalid", "a@example.invalid"
+        ]
 
 
 def test_a_refused_config_is_not_called_applied(tmp_path: Path) -> None:
@@ -162,7 +237,7 @@ def docker() -> None:
 
 
 @contextmanager
-def alertmanager(tmp_path: Path, mail: str, slack: str):
+def alertmanager(tmp_path: Path, sms: str, mail: str, slack: str):
     Way.seen = []
     server = ThreadingHTTPServer(("0.0.0.0", 0), Way)
     server.daemon_threads = True
@@ -173,7 +248,8 @@ def alertmanager(tmp_path: Path, mail: str, slack: str):
     notify.rewrite_for_test(config, server.server_port)
     for receiver in config["receivers"]:
         for hook in receiver.get("webhook_configs", []):
-            hook["url"] = f"{base}/{receiver['name']}/{mail}"
+            channel = "mail" if hook["url"].endswith("-mail") else "sms"
+            hook["url"] = f"{base}/{channel}/{sms if channel == 'sms' else mail}"
         if blocks[receiver["name"]]:
             receiver["slack_configs"] = [{**blocks[receiver["name"]][0], "api_url": f"{base}/slack/{slack}"}]
     path = tmp_path / "test-config.yaml"
@@ -210,21 +286,51 @@ def titles() -> list:
 
 
 @pytest.mark.external("runs the pinned Alertmanager image in Docker")
-@pytest.mark.parametrize("mail,slack", [("ok", "ok"), ("ok", "broken"), ("ok", "silent"), ("broken", "ok")])
-def test_each_way_works_alone(tmp_path: Path, docker, mail: str, slack: str) -> None:
-    labels = notify.firing("PortOpen") | {"delivery": "urgent"}
-    with alertmanager(tmp_path, mail, slack) as endpoint:
+@pytest.mark.parametrize(
+    "receiver,sms,mail,slack",
+    [(receiver, *channels) for receiver in ("urgent", "sms-critical") for channels in (
+        ("ok", "ok", "ok"), ("broken", "ok", "ok"), ("ok", "broken", "ok"),
+        ("ok", "ok", "broken"), ("silent", "ok", "ok"), ("ok", "silent", "ok"),
+        ("ok", "ok", "silent"),
+    )],
+)
+def test_critical_and_urgent_ways_are_independent(
+    tmp_path: Path, docker, receiver: str, sms: str, mail: str, slack: str
+) -> None:
+    labels = notify.firing("PortOpen")
+    if receiver == "urgent":
+        labels["delivery"] = "urgent"
+    with alertmanager(tmp_path, sms, mail, slack) as endpoint:
         started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30))
         notify.post(endpoint, labels, starts_at=started)
-        notify.wait_for(lambda: got("urgent") and got("slack"), timeout=10)
+        notify.wait_for(lambda: got("sms") and got("mail"), timeout=15)
         if slack == "ok":
+            notify.wait_for(lambda: got("slack"), timeout=15)
             sent = got("slack")[0]["attachments"][0]
             assert sent["title"] == "[firing] PortOpen" and "behaviour test" in sent["text"]
+        for channel, result in (("sms", sms), ("mail", mail)):
+            if result == "ok":
+                assert got(channel), f"{channel} must work independently of failed integrations"
         notify.post(endpoint, labels, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1)), started)
-        if mail == "ok":
-            notify.wait_for(lambda: any(body["status"] == "resolved" for body in got("urgent")))
+        for channel, result in (("sms", sms), ("mail", mail)):
+            if result == "ok":
+                notify.wait_for(lambda: any(body["status"] == "resolved" for body in got(channel)))
         if slack == "ok":
             notify.wait_for(lambda: "[resolved] PortOpen" in titles())
+
+
+@pytest.mark.external("runs the pinned Alertmanager image in Docker")
+def test_critical_alert_reaches_all_three_ways_and_resolves(tmp_path: Path, docker) -> None:
+    labels = notify.firing("CriticalPortOpen")
+    with alertmanager(tmp_path, "ok", "ok", "ok") as endpoint:
+        started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30))
+        notify.post(endpoint, labels, starts_at=started)
+        notify.wait_for(lambda: got("sms") and got("mail") and got("slack"))
+        ended = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1))
+        notify.post(endpoint, labels, ended, starts_at=started)
+        for channel in ("sms", "mail"):
+            notify.wait_for(lambda: any(body["status"] == "resolved" for body in got(channel)))
+        notify.wait_for(lambda: "[resolved] CriticalPortOpen" in titles())
 
 
 @pytest.mark.external("runs the pinned Alertmanager image in Docker")
@@ -237,6 +343,11 @@ def test_amtool_accepts_the_files_and_routes_by_the_label(tmp_path: Path, docker
     for url in (None, GOOD_URL):
         _, out = render(tmp_path, url)
         assert "SUCCESS" in amtool("check-config", "/c.yaml")
+        config = yaml.safe_load(out.read_text())
+        for name in ("sms-critical", "urgent"):
+            receiver = next(item for item in config["receivers"] if item["name"] == name)
+            assert len(receiver["email_configs"]) == 2
+            assert bool(receiver.get("slack_configs")) is (url is not None)
     for labels, receiver in (
         (("delivery=urgent", "severity=critical", "cluster=hub"), "urgent"),
         (("delivery=urgent", "severity=critical", "cluster=acg"), "urgent"),

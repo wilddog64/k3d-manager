@@ -113,12 +113,12 @@ def rewrite_for_test(config: dict, sink_port: int) -> dict:
     for receiver in config["receivers"]:
         if "email_configs" in receiver:
             email = receiver.pop("email_configs")
-            receiver["webhook_configs"] = [
-                {
-                    "url": f"http://host.docker.internal:{sink_port}/{receiver['name']}",
-                    "send_resolved": email[0].get("send_resolved", False),
-                }
-            ]
+            receiver["webhook_configs"] = []
+            for index, integration in enumerate(email):
+                receiver["webhook_configs"].append({
+                    "url": f"http://host.docker.internal:{sink_port}/{receiver['name']}{'-mail' if index else ''}",
+                    "send_resolved": integration.get("send_resolved", False),
+                })
 
     assert routing_shape(config["route"]) == routing_shape(original["route"])
     assert config["inhibit_rules"] == original["inhibit_rules"]
@@ -242,6 +242,18 @@ def test_sms_sends_resolved_notification(alertmanager) -> None:
     wait_for(lambda: any(message["status"] == "resolved" for message in sink.get("/sms-critical")))
 
 
+def test_critical_alert_sends_to_text_and_mail_and_resolves(alertmanager) -> None:
+    endpoint, sink = alertmanager
+    labels = firing("CriticalNotifyBehaviour")
+    starts_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30))
+    post(endpoint, labels, starts_at=starts_at)
+    wait_for(lambda: sink.get("/sms-critical") and sink.get("/sms-critical-mail"))
+    ended = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1))
+    post(endpoint, labels, ended, starts_at=starts_at)
+    wait_for(lambda: any(message["status"] == "resolved" for message in sink.get("/sms-critical")))
+    wait_for(lambda: any(message["status"] == "resolved" for message in sink.get("/sms-critical-mail")))
+
+
 def test_email_sends_resolved_notification(alertmanager) -> None:
     endpoint, sink = alertmanager
     labels = firing("WarningNotifyBehaviour", "warning")
@@ -259,6 +271,8 @@ def test_acg_critical_alert_stays_email_only(alertmanager) -> None:
     wait_for(lambda: len(sink.get("/platform-warning")) >= 1)
     time.sleep(1)
     assert sink.get("/sms-critical") == []
+    assert sink.get("/sms-critical-mail") == []
+    assert sink.get("/urgent") == [] and sink.get("/urgent-mail") == []
 
 
 def test_trivy_critical_alert_is_not_delivered(alertmanager) -> None:

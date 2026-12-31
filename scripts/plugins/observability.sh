@@ -213,21 +213,23 @@ function _observability_apply_alertmanager_config_impl() {
     return 1
   fi
   if [[ "${_context}" == 'k3d-k3d-cluster' ]]; then
+    local _slack_block_tmpl _slack_block _with_slack
     if _slack_json=$(curl -sf \
         --header "@${_vault_hdr}" \
         "${_vault_addr}/v1/secret/data/k3d-manager/alertmanager-slack" 2>/dev/null); then
       _slack_url=$(printf '%s' "${_slack_json}" | python3 -c 'import json,re,sys; d=json.load(sys.stdin).get("data",{}).get("data",{}); v=d.get("url", ""); sys.stdout.write(v) if isinstance(v,str) and re.fullmatch(r"https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+", v, flags=re.ASCII) else sys.exit(1)' 2>/dev/null || true)
     fi
     if [[ -z "${_slack_url}" ]]; then
-      _warn "[observability] Vault secret secret/k3d-manager/alertmanager-slack missing or invalid; urgent alerts will use SMS only"
+      _warn "[observability] Vault secret secret/k3d-manager/alertmanager-slack missing or invalid; critical and urgent alerts will use mail and text message only"
     else
-      local _slack_block_tmpl="${SCRIPT_DIR}/etc/prometheus/alertmanager-urgent-slack.yaml.tmpl" _slack_block _with_slack
-      _slack_block=$(ALERTMANAGER_SLACK_URL="${_slack_url}" envsubst '${ALERTMANAGER_SLACK_URL}' < "${_slack_block_tmpl}")
-      _with_slack=$(ALERTMANAGER_SLACK_BLOCK="${_slack_block}" python3 -c 'import os,sys; config=sys.stdin.read(); marker="    # slack for urgent alerts"; sys.stdout.write(config.replace(marker, os.environ["ALERTMANAGER_SLACK_BLOCK"], 1))' <<< "${_am_config}") || _with_slack=""
-      if [[ "${_with_slack}" == *'slack_configs:'* ]]; then
+      _slack_block_tmpl="${SCRIPT_DIR}/etc/prometheus/alertmanager-urgent-slack.yaml.tmpl"
+      # shellcheck disable=SC2016
+      _slack_block=$(ALERTMANAGER_SLACK_URL="${_slack_url}" envsubst '${ALERTMANAGER_SLACK_URL}' < "${_slack_block_tmpl}") || _slack_block=""
+      _with_slack=$(ALERTMANAGER_SLACK_BLOCK="${_slack_block}" python3 -c 'import os,sys; config=sys.stdin.read(); marker="    # slack for urgent alerts"; block=os.environ["ALERTMANAGER_SLACK_BLOCK"]; count=config.count(marker); candidate=config.replace(marker, block) if count == 2 else ""; sys.stdout.write(candidate) if candidate.count("slack_configs:") == 2 and marker not in candidate else sys.exit(1)' <<< "${_am_config}") || _with_slack=""
+      if [[ -n "${_with_slack}" ]]; then
         _am_config="${_with_slack}"
       else
-        _warn "[observability] The Slack block could not be rendered; urgent alerts will use SMS only"
+        _warn "[observability] The Slack block could not be rendered; critical and urgent alerts will use mail and text message only"
       fi
     fi
   fi

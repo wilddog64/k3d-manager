@@ -20,12 +20,17 @@ setup() {
   [ "${output}" = "false" ]
 }
 
-@test "urgent receiver always has SMS and only a placeholder for optional Slack" {
-  run yq -r '.receivers[] | select(.name == "urgent") | .email_configs[0].send_resolved' "${TEMPLATE}"
-  [ "${status}" -eq 0 ]
-  [ "${output}" = "true" ]
-  run grep -F '# slack for urgent alerts' "${TEMPLATE}"
-  [ "${status}" -eq 0 ]
+@test "critical and urgent receivers keep SMS, add resolved mail and leave two optional Slack placeholders" {
+  local receiver
+  for receiver in sms-critical urgent; do
+    run yq -r ".receivers[] | select(.name == \"${receiver}\") | [.email_configs[].to] | join(\" \")" "${TEMPLATE}"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = '${ALERTMANAGER_SMS_GATEWAY} ${ALERTMANAGER_GMAIL_FROM}' ]
+    run yq -r ".receivers[] | select(.name == \"${receiver}\") | .email_configs[].send_resolved" "${TEMPLATE}"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = $'true\ntrue' ]
+  done
+  [ "$(grep -Fc '# slack for urgent alerts' "${TEMPLATE}")" -eq 2 ]
   run grep -F 'slack_configs:' "${TEMPLATE}"
   [ "${status}" -eq 1 ]
 }
@@ -173,13 +178,19 @@ SH
   [[ "${output}" != *"${good}"* ]]
   [[ "${output}" != *"MAIL-SENTINEL"* ]]
   [[ "${output}" != *"token"* ]]
+  run grep -F "${good}" "${curl_args}"
+  [ "${status}" -eq 1 ]
+  run grep -F "${good}" "${kube_args}"
+  [ "${status}" -eq 1 ]
   grep -F "${good}" "${hub_config}.good" >/dev/null
+  [ "$(grep -c 'slack_configs:' "${hub_config}.good")" -eq 2 ]
   run grep -F 'slack_configs:' "${hub_config}"
   [ "${status}" -eq 1 ]
   run grep -F 'slack_configs:' "${acg_config}"
   [ "${status}" -eq 1 ]
   [ "$(grep -c 'alertmanager-slack' "${curl_args}")" -eq 8 ]
   [ "$(wc -l < "${warnings}" | tr -d ' ')" -eq 7 ]
+  [ "$(grep -c 'critical and urgent alerts will use mail and text message only' "${warnings}")" -eq 7 ]
   yq '.' "${hub_config}" >/dev/null
   yq '.' "${acg_config}" >/dev/null
 }
