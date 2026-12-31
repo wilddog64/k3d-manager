@@ -692,3 +692,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 Check for private documents LANDED a115c222. New bug: critical alerts depend on a text message that can be hours late (one took 9 h today); a second way waits for the operator's answer.
 - 2026-12-30 Argo CD local address LIVE-VERIFIED on the hub (deploy/hub 22e79380). Critical alerts in three ways: CW-E1, CW-E2 approved, Luna builds (slug critical-alert-ways).
 - 2026-12-30 Protected builds: IW-E1, IW-E2 approved, Luna builds (slug dispatch-isolation). glibc CVE-2026-136270 handed to the security lead: Alpine images are not affected, the pgvector image on the hub may be.
+- 2026-12-30 glibc CVE-2026-136270: P2, only the pgvector pod has all conditions; Spec A (pod setting) and Spec B (alert scope) come from the security lead.
