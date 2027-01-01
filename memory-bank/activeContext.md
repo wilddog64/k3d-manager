@@ -13,9 +13,9 @@
 2. **CI:** green on `1ae81d0c` (checked 2027-01-01). Look again right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude, by 2027-01-05.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.
-   - Record WD-E2 as shown live: the Slack message of 2026-12-30 "webhook is up, but its health report is late" and the `health report slow` line in the webhook log.
+   - Shown live and recorded (2027-01-01): WD-E2, the OrbStack alert text, the window list.
    - DH-E2: the operator stops the hub's sign of life once, about 40 minutes, with steps from `docs/howto/hub-offsite-watch.md`.
-   - A look at the window list and the OrbStack alert text. The library alert must stay silent until a new bug comes.
+   - The library alert is silent (2027-01-01). It must stay so until a new bug comes.
    owner: Claude with the operator, by 2027-01-05.
 4. **A sign that says when `/clear` is safe** (idea row 2026-12-31, operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.
 5. **Restore drill:** the hand-started drill on the locked M2 passed on 2026-12-31 (`20261231T131254Z`, 9 of 9, 971 s); write it into `docs/plans/v1.52.0-scheduled-dr-drill.md`. Then check the 09:00 publish by the M4 (rest of SD-E2), not checked yet. SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.

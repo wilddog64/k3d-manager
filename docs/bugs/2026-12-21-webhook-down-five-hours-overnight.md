@@ -1,6 +1,8 @@
 # The hub webhook gave no health answer for five hours overnight, then recovered
 
-**Status:** LANDED — `b87256fa` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; verified by Claude: WD-E1, 14 of 14 planted errors caught, red on the code before)
+**Status:** LIVE-VERIFIED — `b87256fa` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; verified by Claude: WD-E1, 14 of 14 planted errors caught, red on the code before)
+**Live evidence:** 2026-12-31 · run webhook-late-hub-20261231 · env hub-m5 · scenario webhook-answers-but-health-report-is-late · commit 055df245 · proves fix
+**Live evidence detail:** The repair reached the hub in the evening of 2026-12-29. On 2026-12-30 Slack said once "k3dm webhook is up, but its health report is late, empty or not readable for 30+ min"; no "webhook DOWN" came after the repair (the last one is from before it). The webhook log of the hub has 140 lines "health report slow" of 2026-12-31 (UTC), which name the slow parts: products about 44 s and logins about 65 s. WD-E2 is shown.
 **Fix commit:** b87256fa
 **Priority:** P2 (proposed: Slack buttons can stop for hours; `make restart-webhook` is the workaround; it recovered)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Intermittent five-hour webhook outage with unknown cause; recovered and workaround exists via restart, but needs incident capture."
@@ -9,7 +11,6 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-29 (WD-E2, after the deploy of v1.52.1 to the hub)
 **Intent approved:** standing approval, 2026-12-29
 **Intent approval words:** all four points hold: one commit undoes it; no live system is touched by the build; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** `docs/bugs/2026-10-26-webhook-unresponsive-minimal-diagnosis-recovery.md` (closed, cause never found) — read; similarity search not run (Keychain locked)

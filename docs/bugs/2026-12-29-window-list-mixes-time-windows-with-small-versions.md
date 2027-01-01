@@ -1,8 +1,9 @@
 # The Window list of the agent dashboards mixes 1d, 7d and 30d with small versions
 
-**Status:** LANDED — `352f0d23` on `k3d-manager-v1.52.1`, 2026-12-29 (Claude; 319 tests pass, the new assertions are red on the code before)
+**Status:** LIVE-VERIFIED — `352f0d23` on `k3d-manager-v1.52.1`, 2026-12-29 (Claude; 319 tests pass, the new assertions are red on the code before)
+**Live evidence:** 2026-12-29 · run window-list-hub-20261229 · env hub-m5 · scenario operator-sees-the-time-windows-first · commit 055df245 · proves fix
+**Live evidence detail:** The operator saw the new order on the live dashboard of the hub.
 **Fix commit:** 352f0d23
-**Waiting on:** live check — since 2026-12-29
 **Priority:** P3 (cosmetic: the order is wrong, every option still works)
 **Introduced by:** `210f4ea5`
 **Should have been caught by:** spec
