@@ -1694,9 +1694,15 @@ prometheus-rules:
 private-overlay:
 	./scripts/k3d-manager observability_apply_private_overlay
 
-## Re-render and apply the hub Alertmanager config (alertmanager-smtp-secret) only — no full observability redeploy
+## make alertmanager-config [CONTEXT=ubuntu-hostinger] — apply the hub or Hostinger Alertmanager config
+alertmanager-config: export CONTEXT := $(value CONTEXT)
+ifeq ($(origin CONTEXT),undefined)
 alertmanager-config:
 	./scripts/k3d-manager observability_alertmanager_config
+else
+alertmanager-config:
+	./scripts/k3d-manager observability_alertmanager_config "$$CONTEXT"
+endif
 
 ## Deploy observability stack (Prometheus+Trivy) to ACG ubuntu-k3s
 observability-acg:

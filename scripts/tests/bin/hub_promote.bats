@@ -1953,7 +1953,7 @@ _hint_promote() {
   _hint_change scripts/etc/observability/istio.yaml istio
   _hint_change scripts/etc/ldap/ldap-password-rotator.yaml.tmpl ldap
   _hint_promote || false
-  [[ "$output" == *"next: make alertmanager-config"* && "$output" == *"next: make prometheus-rules"* && "$output" == *"next: make observability"* && "$output" == *"next: make platform-ops"* && "$output" == *"then: make appsets-check"* ]] || false
+  [[ "$output" == *"next: make alertmanager-config and make alertmanager-config CONTEXT=ubuntu-hostinger"* && "$output" == *"next: make prometheus-rules"* && "$output" == *"next: make observability"* && "$output" == *"next: make platform-ops"* && "$output" == *"then: make appsets-check"* ]] || false
 }
 
 @test "hint: hub-host changes are notes, not cluster steps" {

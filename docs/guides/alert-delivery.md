@@ -6,15 +6,18 @@ named warning allowlist, so the allowlist keeps its faster timing while unnamed 
 reach `platform-warning`.
 
 Rules labeled `delivery: urgent` route to `urgent` after 30 seconds. They go to the SMS gateway,
-the operator's Gmail address, and, when the Hub-only Slack incoming webhook is configured, the
-operator's private Slack conversation. Other critical alerts use the same three ways through
-`sms-critical` and keep the existing five-minute wait. Both mail destinations request resolved
-notifications. Missing or invalid Slack configuration leaves mail and text delivery in place for
-both receivers; the renderer adds Slack to both or neither. Enter the private webhook with
+the operator's Gmail address, and, on the hub only, the operator's private Slack conversation when
+the Hub-only Slack incoming webhook is configured. Other critical alerts use the SMS gateway and
+mail through `sms-critical` and keep the existing five-minute wait. Text messages can be hours late;
+the mailbox is the trusted way to receive critical alerts. Both mail destinations request resolved
+notifications. Missing or invalid Slack configuration leaves mail and text delivery in place on the
+hub; the renderer adds Slack to both hub receivers or neither. Enter the private webhook with
 `make alertmanager-slack-secret`; the value is stored only in Hub Vault and is not backed up to
 Keychain. The renderer reads it only for the Hub context.
 
-The rendered route tree is what matters. The template in
+Run `make alertmanager-config` for the hub or `make alertmanager-config CONTEXT=ubuntu-hostinger`
+for Hostinger after changing the repository template. The Hostinger configuration does not include
+the Slack webhook. The rendered route tree is what matters. The template in
 `scripts/etc/prometheus/alertmanager.yaml.tmpl` becomes the generated Secret named
 `alertmanager-<alertmanager-name>-generated`; inspect that Secret rather than only the template.
 The renderer also refuses success when an Alertmanager CR names a missing `configSecret`.

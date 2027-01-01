@@ -251,7 +251,23 @@ function _observability_apply_alertmanager_config_impl() {
 }
 
 function observability_alertmanager_config() {
-  _observability_apply_alertmanager_config "k3d-k3d-cluster"
+  if (( $# > 1 )); then
+    _err "[observability] alertmanager config context must be k3d-k3d-cluster or ubuntu-hostinger"
+    return 2
+  fi
+  local _requested_context="${1:-k3d-k3d-cluster}"
+  case "${_requested_context}" in
+    ''|k3d-k3d-cluster)
+      _observability_apply_alertmanager_config "k3d-k3d-cluster"
+      ;;
+    ubuntu-hostinger)
+      _observability_apply_alertmanager_config "ubuntu-hostinger" " on Hostinger"
+      ;;
+    *)
+      _err "[observability] alertmanager config context must be k3d-k3d-cluster or ubuntu-hostinger"
+      return 2
+      ;;
+  esac
 }
 
 function _observability_seed_grafana_if_absent() {

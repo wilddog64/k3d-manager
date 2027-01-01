@@ -2,7 +2,8 @@
 
 The hub sends two Pushgateway groups to Hostinger once a minute. The Hostinger PrometheusRule at
 `scripts/etc/prometheus/hub-watch/rules.yaml` turns missing signals into e-mail and, for critical
-alerts, a text message through Alertmanager.
+alerts, a text message through Alertmanager. Critical alerts also go to the operator's mailbox;
+text messages can be hours late, so trust the mail for delivery.
 
 ## Messages
 
@@ -32,6 +33,7 @@ apply the Hostinger rule and check it with:
 ```sh
 make hub-watch
 make hub-watch-status
+make alertmanager-config CONTEXT=ubuntu-hostinger
 ```
 
 The command requires the `ubuntu-hostinger` kubectl context. To remove the Hostinger rule, run
