@@ -1,6 +1,6 @@
 # Bug: hub_promote.bats TTY driver's fixed 10 s deadline fails test 34 under load
 
-**Status:** OPEN — opened again 2027-01-01 (operator: "yes"); it refused one good land. Closed as won't fix from 2026-12-27 to 2027-01-01
+**Status:** LANDED — `bcbb265d` on `k3d-manager-v1.52.1`, 2027-01-01 (Luna; Claude repaired one test; PT-E1 passed). Opened again 2027-01-01 (operator: "yes"), closed as won't fix from 2026-12-27
 **Branch:** `k3d-manager-v1.52.1`
 **Intent approval words:** "yes" to "Do you approve the check PT-E1, so that Luna can repair the promote test in `scripts/tests/bin/hub_promote.bats` (checks-1dc78c3fac)?" (checks-1dc78c3fac); before, "approved" to the same question with the wrong code checks-4d89f1eb73
 **Intent approved:** operator, 2027-01-01
@@ -103,3 +103,11 @@ interface:
 - Do NOT change `bin/k3dm-hub-promote`, `memory-bank/` or any other file.
 - Do NOT retry or skip a test that fails.
 - Do NOT create a pull request, and do NOT skip hooks (`--no-verify`).
+
+## Result of PT-E1, 2027-01-01
+
+Built by Luna, checked by Claude: the whole file under bash 5, the four new tests also under bash 3.2. On the driver before, three of them are red and the control is green. Planted mistakes, all red: limit back at 10 s, only the leader killed, no reason line, a stop that ends with 0, a blocking wait before the read.
+
+Found in the check: the first version still hung when the program printed without end at the limit; now a fourth test holds that. The helper process in T2 ended by itself when its terminal closed, so the missing kill of the group was not seen; now it ignores that signal.
+
+In the closed environment of the worker, the driver before did not hang on a slow program but lost its last line, as in the failed land of 2027-01-01. So the limit is the likely cause of that failure; it is not proven for that run.

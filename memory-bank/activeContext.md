@@ -13,7 +13,7 @@
    - Text messages: the gateway is unreliable (DH-E2 mail right, text message sent and not arrived; HC-E2 start texts almost two hours late, end text at once). A better way to the phone is a choice of the operator after the release.
    - Then: CI on the head, `/create-pr`, hub smoke, agent pages by hash, Copilot once.
    owner: Claude with the operator, by 2027-01-05.
-2. **Unsteady promote test** (`docs/bugs/2026-11-22-hub-promote-tty-driver-10s-deadline-fails-under-load.md`): opened again for v1.52.1 (operator, 2027-01-01), spec written (PT-E1), approved 2027-01-01; Luna builds it since 12:13 (`promote-tty-limit`), then Claude checks and lands. owner: Claude, by 2027-01-03.
+2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.
 3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
 4. **A sign that says when `/clear` is safe** (operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.
 5. **Counter that loses counts under load** (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`): open. owner: Claude, by 2027-01-05.

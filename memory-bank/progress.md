@@ -178,3 +178,5 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 captured: the end of a critical alert is told up to two hours late, because of our group_interval of 2h (docs/bugs/2027-01-01-the-end-of-a-critical-alert-is-told-up-to-two-hours-late.md).
 - 2027-01-01 v1.52.2 has four bugs (operator: "ok"): shop after a server restart, alerts of the Argo CD CVE scan, late end of a critical alert, embedding counter. v1.52.1 is to be released first.
 - 2027-01-01 v1.52.1 pre-flight: changelog promoted, README and releases have the new row, approval code and hub watch documented. Left: promote test repair, hub smoke, then the PR.
+- 2027-01-01 promote-tty-limit landed (bcbb265d), PT-E1 passed: 5 of 5 planted mistakes caught. Next for v1.52.1: CI, hub deploy by the operator, read-only hub check, PR.
+- 2027-01-01 lib-foundation: the spec for a root-owned Python is ready from the security lead (branch spec/python-framework-macos-install); taken up after v1.52.1.
