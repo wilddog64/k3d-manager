@@ -12,7 +12,7 @@
 1. **Private release (ai-stock):** promoted and installed (2027-01-01); the rest of its live check is in the private notes. owner: Claude with the operator, by 2027-01-04.
 2. **CI:** green on `1ae81d0c` (checked 2027-01-01). Look again right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude, by 2027-01-05.
 3. **v1.52.1, the rest before the release PR:**
-   - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.
+   - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2 passed with the real Luna (2027-01-01).
    - Shown live and recorded (2027-01-01): WD-E2, the OrbStack alert text, the window list.
    - DH-E2: the operator stops the hub's sign of life once, about 40 minutes, with steps from `docs/howto/hub-offsite-watch.md`.
    - The library alert is silent (2027-01-01). It must stay so until a new bug comes.

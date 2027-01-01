@@ -1,6 +1,9 @@
 # A dispatched worker can read the whole repository of its project, old branches included
 
-**Status:** LANDED — `60479c2a`, 2026-12-31 (Luna; corrected by Claude: 389 tests in both shells, every planted mistake caught; independently verified by the security lead, who found the gap with the hooks); IW-E2 with a real worker open
+**Status:** LIVE-VERIFIED — `60479c2a`, 2026-12-31 (Luna; corrected by Claude: 389 tests in both shells, every planted mistake caught; independently verified by the security lead, who found the gap with the hooks); IW-E2 passed 2027-01-01
+**Fix commit:** 60479c2a
+**Live evidence:** 2027-01-01 · run iw-e2-m4-20270101 · env m4 · scenario real-luna-start-resume-and-control-in-a-scratch-project · commit 510a82a5 · proves fix
+**Live evidence detail:** codex-cli 0.180.0, gpt-6-luna, scratch project with harmless files, checks-8c563ea0d2. Listed, start and resume, same answers: the registered file and its git, the old commit by both gits, the worktree root, another file in the home folder and the home folder denied; the clone has 1 commit and no remote. The probe passed before each of these runs and the worker gave the same answers for its four outside paths and the git config of the clone. Control, not listed: all outside places readable, 3 commits, 1 remote.
 **Priority:** P2
 **Severity:** Medium — security: content that a worker of another vendor must not see is in its reach
 **Introduced by:** pre-existing (linked worktrees since the first dispatch)
@@ -9,7 +12,6 @@
 **Prior art:** `docs/bugs/2026-12-24-worker-shells-read-operator-start-files.md` (related: another thing that workers can read); agent board 2026-12-26, "isolated clone for dispatches", agreed and not built
 **Triage:** security track, no release slot; lands on v1.52.1 if it is ready before the release PR, else on the next version
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** live check — since 2026-12-31
 **Intent approval words:** "yes" to "Do you approve these two checks, IW-E1 and IW-E2, so that Luna can build the protection?" (checks-a93a0539d2)
 **Intent approved:** operator, 2026-12-30
 
