@@ -169,3 +169,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 upgrade window (operator: "yes"): patch versions of Kubernetes automatic in a fixed window, minor versions only after a yes; with a dashboard on top of the component inventory (docs/plans/v1.49.0-component-inventory-a3-dashboard.md). Policy: security lead. Plan for the hub and mock-up: Claude.
 - 2027-01-01 alert settings for Hostinger landed (d721ffcd); one unsteady promote test refused the first land, noted in its bug doc.
 - 2027-01-01 blind review (Fable) of the alert settings for Hostinger: three gaps in the tests closed, program unchanged. Next: CI green, hub deploy and the command by the operator, one marked test alert.
+- 2027-01-01 HC-E2 passed: a critical alert of Hostinger reaches the mailbox (live-verified). Session handoff written; older sections in memory-bank/archive/activeContext-2027-01-01.md.
