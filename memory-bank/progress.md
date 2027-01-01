@@ -166,3 +166,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 DH-E2 (dead hub): e-mail after 20 minutes, end of the alert right, sign of life on again; the text message left Hostinger and did not reach the phone. Captured: critical alerts of Hostinger have only the text message (P2 proposed). CI green on 801e1548.
 - 2027-01-01 spec for the alerts of Hostinger approved (HC-E1, HC-E2, checks-a1efad5ad0); Luna builds it for v1.52.1.
 - 2027-01-01 regular system upgrades (rhythm and check) handed to the security lead as part of security-checks (operator); the upgrade steps themselves stay here.
+- 2027-01-01 upgrade window (operator: "yes"): patch versions of Kubernetes automatic in a fixed window, minor versions only after a yes; with a dashboard on top of the component inventory (docs/plans/v1.49.0-component-inventory-a3-dashboard.md). Policy: security lead. Plan for the hub and mock-up: Claude.
