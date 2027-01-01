@@ -1,13 +1,13 @@
 # A critical alert of Hostinger still has only one way, the text message
 
-**Status:** OPEN — found by the live check DH-E2
+**Status:** LANDED — d721ffcd, offline tested 2027-01-01 (HC-E1); HC-E2 is open; found by the live check DH-E2
 **Priority:** P2 (proposed)
 **Introduced by:** ffdd8239 (the second way was added for all clusters, but only the hub got it)
 **Should have been caught by:** deploy step
 **Introducing change reviewed:** unknown
 **Branch:** `k3d-manager-v1.52.1`
 **Triage:** patch → v1.52.1 — operator, 2027-01-01 ("yes")
-**Waiting on:** build — since 2027-01-01
+**Waiting on:** deploy — since 2027-01-01
 **Intent approval words:** "approved" to "Do you approve these two checks, HC-E1 and HC-E2, so that Luna can build the repair for the alarms of Hostinger (checks-a1efad5ad0)?" (checks-a1efad5ad0)
 **Intent approved:** operator, 2027-01-01
 **Prior art:** `docs/bugs/2026-12-30-critical-alerts-depend-on-a-text-message-that-can-be-hours-late.md` (by hand) — the same fault, repaired on the hub only
@@ -84,3 +84,9 @@ interface:
 - No free context name: this command carries the mail password.
 
 Not solved by this: a fast way to the phone that does not use the gateway. That is a choice of the operator, after the release.
+
+## Result of HC-E1, 2027-01-01
+
+Built by Luna, checked by Claude. 20 tests of the alert settings under bash 5 and 3.2 (2 skipped, no amtool), 94 of the promote command under bash 5. Red on the code before the change: 4 tests. Planted mistakes, all red: any context, a second argument, Hostinger sent to the hub, an unquoted value, Slack for all, password in the output, password in an argument, an address in the output, no mailbox in `sms-critical`.
+
+Changed after the first round: a test started the real program behind the allowlist, now a stand-in; the test for the mailbox looked at the whole file and was green with no mailbox in `sms-critical`, now it looks at that block. Known and not changed: `make` expands `$(...)` in its own arguments before any recipe.

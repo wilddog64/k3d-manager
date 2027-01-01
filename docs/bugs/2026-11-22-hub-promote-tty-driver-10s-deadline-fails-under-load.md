@@ -30,3 +30,7 @@ captured.
 Make the driver wait on the child (reap with a generous ceiling, for example 60 s to match the outer alarm) instead of a short
 fixed deadline, and print which path ended the wait so a future failure is diagnosable. Reproduce first by running the suite
 under CPU load (for example, parallel `yes > /dev/null`) to confirm the 10 s path is the one that fails.
+
+## Seen again, 2027-01-01
+
+Test 57 ("N2: rollback fails closed when the tag old SHA is absent locally") failed once in a land, which was refused. The exit code was right and the last line of the output was missing, as when the driver stops reading after 10 seconds. Alone it passed 6 of 6, and in three whole runs. Tried and not the cause on macOS: the driver does not lose the last line when the program ends first (0 of 100). It cost one land, so a ceiling of 60 seconds is proposed again.
