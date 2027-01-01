@@ -176,3 +176,5 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 promote-tty-limit dispatched to Luna for v1.52.1; the yes was asked twice, because the first code was made with a wrong name.
 - 2027-01-01 the text messages of the Hostinger test (HC-E2) also reached the phone; the start almost two hours after its mail, the end at once (operator read the times).
 - 2027-01-01 captured: the end of a critical alert is told up to two hours late, because of our group_interval of 2h (docs/bugs/2027-01-01-the-end-of-a-critical-alert-is-told-up-to-two-hours-late.md).
+- 2027-01-01 v1.52.2 has four bugs (operator: "ok"): shop after a server restart, alerts of the Argo CD CVE scan, late end of a critical alert, embedding counter. v1.52.1 is to be released first.
+- 2027-01-01 v1.52.1 pre-flight: changelog promoted, README and releases have the new row, approval code and hub watch documented. Left: promote test repair, hub smoke, then the PR.

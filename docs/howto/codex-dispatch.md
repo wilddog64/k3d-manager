@@ -25,6 +25,18 @@ Dispatched Codex workers ignore saved Codex rules and cannot ask to leave the sa
 
 Specs, plans, bugs and issues for a private project belong in that project's repository from the first line. When a document in this repository mentions a listed project in its filename or first heading, add a header line `**Belongs here:** <reason>` with at least three words explaining why the document belongs here. New ideas rows use the same line in the row. The pre-commit check reads `scripts/etc/projects-private.list`; keep each repository name and its aliases there. Project names elsewhere in a document's body are allowed.
 
+## Approval before start
+
+`start` looks in the chat logs for a plain yes of the operator to a question that showed the code of the checks:
+
+```bash
+make approval-code SPEC=docs/bugs/<file>.md                            # a spec of k3d-manager
+make approval-code SPEC=<path> NAME=<project>:docs/bugs/<file>.md      # a spec of another project
+```
+
+Put the code in the question; the next message must be the yes. The name is part of the code: with `NAME=k3d-manager:...` for
+a spec of k3d-manager the code is a wrong one and `start` refuses. A change of the checks gives a new code and needs a new yes.
+
 ## Prior-art lookup at start
 
 Build dispatches look up similar prior plans and bug reports using the spec's `## Problem` text, or its title when that section is empty or absent. The query is sent to the lookup client and is not stored. The lookup has a 30 second client budget; its results are advisory and the worker may decide they do not apply.

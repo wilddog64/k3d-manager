@@ -1,11 +1,12 @@
 # The end of a critical alert is told up to two hours late
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured 2027-01-01
 **Priority:** P3 (proposed; the start of an alert comes after five minutes)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** triage — since 2027-01-01
+**Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
+**Waiting on:** spec — since 2027-01-01
 **Prior art:** `docs/bugs/2026-10-08-sms-critical-no-resolved-notification-and-untested-notify-behaviour.md` (by hand) — there the end was not told at all; here it is told late; `make find-similar-docs` had no credential, not searched
 
 ## What happened

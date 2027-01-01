@@ -2,26 +2,38 @@
 
 ## [Unreleased]
 
+## [1.52.1] - 2027-01-01
+
+**Summary:** Bug fixes and hardening: critical alerts also reach the mailbox and a private Slack, Hostinger tells when the hub is dead, a protected project is built in a closed copy, and a build starts only after a plain yes to exactly its checks.
+
+### Security
 - Before a commit or test run in the closed copy of a protected project, ignored files are deleted and its tools come back from the registered checkout with a checked sha256.
-- The machine setup of the hub and the worker no longer installs `azure-cli`.
 - A worker for a project on `projects-isolated.list` gets a copy with only the newest commit and cannot read the other files of the operator; a test with the real sandbox comes before each start.
 - A new fixable bug in a system library (glibc, OpenSSL, musl) sends one message for each image; the known list stays silent.
 - The document search database (pgvector) can no longer gain more rights through a setuid program.
-- A critical alert goes to the text message, the mailbox and the private Slack; before, only to the text message.
-- `make alertmanager-config CONTEXT=ubuntu-hostinger` brings the alert settings to Hostinger too, so a critical alert there also reaches the mailbox; the Slack address stays on the hub.
 - A new plan, bug, issue or idea of a private project is refused here and belongs in that project's own repository.
-- The hub no longer opens the local Argo CD address by itself; use the public name. A sandbox renews the certificate of its local address when less than 10 days are left.
-- When the hub is dead, or runs but its alerts do not get out, Hostinger sends an e-mail after about 20 minutes and a text message after about 35. The operator installs it with `make install-hub-heartbeat` on the hub and `make hub-watch`.
 - A build starts only after the operator says yes to exactly these checks.
-- `make platform-ops` also updates the Keycloak password job where it is installed, and reports a failed look, apply or Vault role as an error.
-- Urgent alerts reach the SMS gateway after 30 seconds and the operator's private Slack conversation when its Hub-only Vault webhook is configured; other critical alerts keep their five-minute wait.
+
+### Added
+- `make alertmanager-config CONTEXT=ubuntu-hostinger` brings the alert settings to Hostinger too, so a critical alert there also reaches the mailbox; the Slack address stays on the hub.
+- When the hub is dead, or runs but its alerts do not get out, Hostinger sends an e-mail after about 20 minutes and a text message after about 35. The operator installs it with `make install-hub-heartbeat` on the hub and `make hub-watch`.
 - The hub loads validated Prometheus probes and rules from its private monitoring overlay; an alert warns when its loaded marker is absent.
-- The OrbStack update alert and provider guide name the guarded hub upgrade command.
+
+### Changed
+- The machine setup of the hub and the worker no longer installs `azure-cli`.
+- A critical alert goes to the text message, the mailbox and the private Slack; before, only to the text message.
+- Urgent alerts reach the SMS gateway after 30 seconds and the operator's private Slack conversation when its Hub-only Vault webhook is configured; other critical alerts keep their five-minute wait.
+- The Window list of the agent dashboards starts with `1d`, `7d` and `30d`; they no longer stand between small versions.
 - A roadmap-only push runs the focused Remote Login sentence check instead of the full web console SSH test suite.
+
+### Fixed
+- The hub no longer opens the local Argo CD address by itself; use the public name. A sandbox renews the certificate of its local address when less than 10 days are left.
+- `make platform-ops` also updates the Keycloak password job where it is installed, and reports a failed look, apply or Vault role as an error.
+- The OrbStack update alert and provider guide name the guarded hub upgrade command.
 - Making, listing and deleting a vCluster always names the host cluster that was checked, never another one that happens to be active; without a known host cluster nothing is deleted.
 - Hermes calls the webhook down only when it really gives no answer. A late health report has its own message, and no restart is offered while the webhook answers. A health report over 60 seconds leaves a log line with the time of each part.
 - After a restart or `/clear`, a session records its name again and says when nobody listens to the message board for it.
-- The Window list of the agent dashboards starts with `1d`, `7d` and `30d`; they no longer stand between small versions.
+- The terminal test of the hub promote gives a slow computer 60 seconds instead of 10, and says why when it stops a program.
 
 ## [1.52.0] - 2026-12-29
 

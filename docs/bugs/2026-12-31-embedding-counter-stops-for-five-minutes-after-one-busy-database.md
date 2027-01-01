@@ -5,7 +5,8 @@
 **Introduced by:** `2b7e12bc`
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-31
+**Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
+**Waiting on:** spec — since 2027-01-01
 **Prior art:** `docs/bugs/2026-12-29-embed-usage-test-fails-the-day-after-its-fixed-date.md` — read, same test, other cause; exact-slug search of `docs/bugs/` and `docs/issues/`; similarity search not run
 
 ## Symptom

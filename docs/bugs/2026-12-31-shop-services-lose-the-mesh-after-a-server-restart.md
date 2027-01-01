@@ -5,7 +5,8 @@
 **Introduced by:** unknown
 **Introducing change reviewed:** unknown
 **Should have been caught by:** live check
-**Waiting on:** spec — since 2026-12-31
+**Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
+**Waiting on:** spec — since 2027-01-01
 **Target:** the next bug-fix release after v1.52.1 (operator, 2026-12-31: "then we can leave for the next bug fix")
 **Severity:** demo shop unusable, databases untouched
 **Prior art:** `docs/bugs/2026-10-20-hostinger-multi-service-502-kubernetes-api-timeouts.md` (by name; another cause); the similarity search was unavailable (Keychain locked for the session)
