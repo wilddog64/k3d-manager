@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** live check — since 2026-12-30 (DH-E2: the operator stops the program for 40 minutes, at a time of their choice)
+**Waiting on:** live check — since 2026-12-30 (DH-E2 on 2027-01-01: the e-mail came after 20 minutes and the alert ended by itself; the text message was sent after 35 minutes and did not arrive, see `2027-01-01-critical-alerts-of-hostinger-have-only-the-text-message.md`)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 

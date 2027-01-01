@@ -14,7 +14,7 @@
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2 passed with the real Luna (2027-01-01).
    - Shown live and recorded (2027-01-01): WD-E2, the OrbStack alert text, the window list.
-   - DH-E2: the operator stops the hub's sign of life once, about 40 minutes, with steps from `docs/howto/hub-offsite-watch.md`.
+   - DH-E2 done by the operator (2027-01-01): the e-mail and the end of the alert are right; the text message was sent and did not arrive. New bug `docs/bugs/2027-01-01-critical-alerts-of-hostinger-have-only-the-text-message.md`, waits for the operator's word on the release.
    - The library alert is silent (2027-01-01). It must stay so until a new bug comes.
    owner: Claude with the operator, by 2027-01-05.
 4. **A sign that says when `/clear` is safe** (idea row 2026-12-31, operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.
