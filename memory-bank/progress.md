@@ -174,4 +174,5 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 unsteady promote test opened again for v1.52.1 (operator: "yes"). Measured: after 10 seconds its driver waits without an end on macOS. Spec written, waits for approval of PT-E1.
 - 2027-01-01 PT-E1 (unsteady promote test, checks-4d89f1eb73) approved by the operator; Luna builds it for v1.52.1.
 - 2027-01-01 promote-tty-limit dispatched to Luna for v1.52.1; the yes was asked twice, because the first code was made with a wrong name.
-- 2027-01-01 the text messages of the Hostinger test (HC-E2) also reached the phone; almost two hours late (operator read the times).
+- 2027-01-01 the text messages of the Hostinger test (HC-E2) also reached the phone; the start almost two hours after its mail, the end at once (operator read the times).
+- 2027-01-01 captured: the end of a critical alert is told up to two hours late, because of our group_interval of 2h (docs/bugs/2027-01-01-the-end-of-a-critical-alert-is-told-up-to-two-hours-late.md).
