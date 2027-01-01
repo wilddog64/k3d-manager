@@ -6,7 +6,10 @@
 **Should have been caught by:** deploy step
 **Introducing change reviewed:** unknown
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** operator decision — since 2027-01-01
+**Triage:** patch → v1.52.1 — operator, 2027-01-01 ("yes")
+**Waiting on:** build — since 2027-01-01
+**Intent approval words:** "approved" to "Do you approve these two checks, HC-E1 and HC-E2, so that Luna can build the repair for the alarms of Hostinger (checks-a1efad5ad0)?" (checks-a1efad5ad0)
+**Intent approved:** operator, 2027-01-01
 **Prior art:** `docs/bugs/2026-12-30-critical-alerts-depend-on-a-text-message-that-can-be-hours-late.md` (by hand) — the same fault, repaired on the hub only
 
 ## What happened
@@ -26,10 +29,58 @@ So the watch works, and the last part of the way, the e-mail gateway of the phon
 - The running configuration of Alertmanager on Hostinger has one address in `sms-critical`: the gateway. `scripts/etc/prometheus/alertmanager.yaml.tmpl` has two since ffdd8239, the gateway and the mailbox.
 - `make alertmanager-config` is fixed to the hub (`scripts/plugins/observability.sh:253-255`). For Hostinger there is only `deploy_observability_acg` (`:799`, `:837`), the whole monitoring. So nobody brought the change there, and no step said so.
 
-## Proposed change
+## Change
 
-1. `make alertmanager-config CONTEXT=ubuntu-hostinger`: the same function for a named context from a fixed list (hub, Hostinger); the hub stays the default. No Slack address goes to Hostinger, as today (`:215`).
-2. A read-only check says when the receivers that run on a cluster differ from the template, without an address in the output.
-3. `docs/howto/hub-offsite-watch.md` and `docs/guides/alert-delivery.md`: the text message can be hours late; the mail is the way to trust.
+1. **`scripts/plugins/observability.sh`:** `observability_alertmanager_config [CONTEXT]`. No argument, an empty one or `k3d-k3d-cluster`: the hub, exactly as today. `ubuntu-hostinger`: `_observability_apply_alertmanager_config "ubuntu-hostinger" " on Hostinger"`. Anything else, or a second argument: an error that names the two allowed values, before Vault or a cluster is asked.
+2. **`Makefile`:** `alertmanager-config` hands `CONTEXT` over as one quoted argument through the environment, and only when it is set. Help line: `make alertmanager-config [CONTEXT=ubuntu-hostinger]`.
+3. **`bin/k3dm-hub-promote`:** the hint for a changed `alertmanager.yaml.tmpl` names both commands, the hub and Hostinger. This is the step that was missing.
+4. **`docs/guides/alerting.md`, `docs/guides/alert-delivery.md`, `docs/howto/hub-offsite-watch.md`, `docs/api/functions.md`:** both commands; the text message can be hours late, the mail is the way to trust.
 
-Not solved by this: a fast way to the phone that does not use the gateway. That is a choice of the operator.
+No change of the template, the routes, the waiting times, Vault, or `deploy_observability_acg`. The command runs on the hub, as the operator: there are Vault and both contexts.
+
+## Contract readers
+
+| What | Readers and writers | Change |
+|---|---|---|
+| secret `alertmanager-smtp-secret` in `monitoring` on Hostinger | writers: `deploy_observability_acg` (`scripts/plugins/observability.sh:837`), now also this command, by the same function; reader: Alertmanager there | same content from the same template |
+| `make alertmanager-config` | `bin/k3dm-hub-promote:96,115`, `scripts/etc/machine/deploy-paths.tsv:8`, `scripts/tests/plugins/alertmanager_config_secret.bats:270`, `scripts/tests/bin/hub_promote.bats:1956`, the guides | without `CONTEXT` as today |
+| the Slack address | `observability.sh:215`, only for the context `k3d-k3d-cluster` | no change |
+
+## Tests
+
+In `alertmanager_config_secret.bats`, with the stand-ins for `_kubectl` and `curl` of that file: each row of point 1, with the context that `_kubectl` gets for the apply; the rendered secret for Hostinger has the gateway and the mailbox in `sms-critical` and no Slack block, although Vault has a Slack address; positive control: the same run for the hub has the Slack block; a wrong context calls neither `curl` nor `_kubectl`; `make -n` with and without `CONTEXT`, and with `CONTEXT='x; touch marker'` really run against a stand-in: no marker. In `hub_promote.bats`: the hint names both commands.
+
+## Acceptance
+
+```yaml
+must:
+  - one command brings the alert settings of the repository to Hostinger, and a critical alert there goes to the text message and the operator's mailbox
+  - without a context the command does exactly what it does today, for the hub
+  - after a change of the alert settings the promote hint names the command for Hostinger too
+must_not:
+  - the Slack address reaches Hostinger
+  - another context than the hub or Hostinger gets the mail password, or Vault is asked for it
+  - an address, a password or a token stands in the output or in an argument
+evidence:
+  - id: HC-E1
+    kind: offline
+    proves: all must and must_not with stand-ins for Vault and the clusters; each must_not red with a planted mistake
+    intent: The new command sends the alert settings only to the hub or to Hostinger, and your Slack address never goes to Hostinger.
+  - id: HC-E2
+    kind: live
+    proves: must 1; the operator runs the command on the hub and then one marked critical test alert is sent on Hostinger
+    intent: One marked test alert of Hostinger arrives in your mailbox, even when the text message is late.
+interface:
+  - make alertmanager-config [CONTEXT=ubuntu-hostinger]
+```
+
+## Files
+
+`scripts/plugins/observability.sh`, `Makefile`, `bin/k3dm-hub-promote`, `scripts/tests/plugins/alertmanager_config_secret.bats`, `scripts/tests/bin/hub_promote.bats`, `docs/guides/alerting.md`, `docs/guides/alert-delivery.md`, `docs/howto/hub-offsite-watch.md`, `docs/api/functions.md`
+
+## What not to do
+
+- No call of a real cluster, Vault or mail server in a test.
+- No free context name: this command carries the mail password.
+
+Not solved by this: a fast way to the phone that does not use the gateway. That is a choice of the operator, after the release.
