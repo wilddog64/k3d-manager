@@ -2,7 +2,7 @@
 
 **Status:** OPEN — opened again 2027-01-01 (operator: "yes"); it refused one good land. Closed as won't fix from 2026-12-27 to 2027-01-01
 **Branch:** `k3d-manager-v1.52.1`
-**Intent approval words:** "approved" to "Do you approve the check PT-E1, so that Luna can repair the promote test in `scripts/tests/bin/hub_promote.bats` (checks-4d89f1eb73)?" (checks-4d89f1eb73)
+**Intent approval words:** "yes" to "Do you approve the check PT-E1, so that Luna can repair the promote test in `scripts/tests/bin/hub_promote.bats` (checks-1dc78c3fac)?" (checks-1dc78c3fac); before, "approved" to the same question with the wrong code checks-4d89f1eb73
 **Intent approved:** operator, 2027-01-01
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-25 — Test-only 10s wall-clock timeout in the BATS TTY driver causes flaky test failures under heavy CPU load

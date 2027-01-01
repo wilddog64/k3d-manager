@@ -3,7 +3,7 @@
 - **Read first, private:** `~/.local/share/k3d-manager/private-notes/2027-01-01-handoff-private.md`: the private projects. This repo is public: copy nothing from it.
 - **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English, short answers, facts first, one question last.
 - **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only; the old one may still run). Letters need the name `messages/<date>-k3dm-to-seccheck-<topic>.md`; the tool refuses others since 2027-01-01. Look at CronList and make missing reminders again: 01-02 09:47 trial of Astra as second reviewer; 01-03 09:12 Fable review through Duet; 01-03 17:13 and 18:43 live checks of the private notes.
-- **Approvals:** `start` accepts an operator approval only when the question showed the code (`make approval-code SPEC=<path> NAME=<project>:<path>`) and the next message was a plain yes. A Neon review through dispatch also meets this gate since `cd45d709`; a Fable review as a sub-agent does not (reviews have the operator's standing yes).
+- **Approvals:** `start` accepts an operator approval only when the question showed the code (`make approval-code SPEC=<path>`; `NAME=<project>:<path>` only for a spec of another project, else the code is wrong) and the next message was a plain yes. A Neon review through dispatch also meets this gate since `cd45d709`; a Fable review as a sub-agent does not (reviews have the operator's standing yes).
 
 **Can finish next session**
 
@@ -13,7 +13,7 @@
    - Text messages: the gateway is unreliable (DH-E2 mail right, text message sent and not arrived). A better way to the phone is a choice of the operator after the release.
    - Then: CI on the head, `/create-pr`, hub smoke, agent pages by hash, Copilot once.
    owner: Claude with the operator, by 2027-01-05.
-2. **Unsteady promote test** (`docs/bugs/2026-11-22-hub-promote-tty-driver-10s-deadline-fails-under-load.md`): opened again for v1.52.1 (operator, 2027-01-01), spec written (PT-E1, checks-4d89f1eb73), approved; Luna builds it, then Claude checks and lands. owner: Claude, by 2027-01-03.
+2. **Unsteady promote test** (`docs/bugs/2026-11-22-hub-promote-tty-driver-10s-deadline-fails-under-load.md`): opened again for v1.52.1 (operator, 2027-01-01), spec written (PT-E1), approved 2027-01-01; Luna builds it since 12:13 (`promote-tty-limit`), then Claude checks and lands. owner: Claude, by 2027-01-03.
 3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
 4. **A sign that says when `/clear` is safe** (operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.
 5. **Counter that loses counts under load** (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`): open. owner: Claude, by 2027-01-05.
