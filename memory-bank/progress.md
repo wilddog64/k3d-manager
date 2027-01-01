@@ -165,3 +165,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 IW-E2 passed (operator: "yes", checks-8c563ea0d2): a real Luna in a listed scratch project is shut out of everything outside, at start and at resume; the control without the list reads it. Open before the v1.52.1 release PR: DH-E2, and CI on the head.
 - 2027-01-01 DH-E2 (dead hub): e-mail after 20 minutes, end of the alert right, sign of life on again; the text message left Hostinger and did not reach the phone. Captured: critical alerts of Hostinger have only the text message (P2 proposed). CI green on 801e1548.
 - 2027-01-01 spec for the alerts of Hostinger approved (HC-E1, HC-E2, checks-a1efad5ad0); Luna builds it for v1.52.1.
+- 2027-01-01 regular system upgrades (rhythm and check) handed to the security lead as part of security-checks (operator); the upgrade steps themselves stay here.
