@@ -211,7 +211,7 @@ class Servers:
                 outer.seen.append((name, self.command, self.path, body))
                 if name == "alertmanager" and outer.move:
                     self.send_response(302)
-                    self.send_header("Location", outer.ports["trap"] + self.path)
+                    self.send_header("Location", outer.ports["trap"] + "/moved")
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
