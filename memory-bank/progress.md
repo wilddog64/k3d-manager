@@ -182,3 +182,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 lib-foundation: the spec for a root-owned Python is ready from the security lead (branch spec/python-framework-macos-install); taken up after v1.52.1.
 - 2027-01-01 v1.52.1: hub deploy of 0f3c54af by the operator; read-only check fine (30 apps, 71 pods, no critical alert; Hostinger 49 pods, shop answers). PR #180 open, Copilot requested.
 - 2027-01-01 agent pages for v1.52.1 approved by the operator ("yes", hash 284746d0b487…, full hash in PR #180); publish after the tag.
+- 2027-01-01 PR #180 reviewed by Copilot: one point is wanted behaviour, one is a real gap in the approval code (captured, operator decides if it blocks), CodeQL point repaired.

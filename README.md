@@ -361,11 +361,11 @@ Recent entries:
 
 | Date | Issue | Component |
 |---|---|---|
+| 2027-01-01 | [Copilot PR #180 review findings](docs/issues/2027-01-01-copilot-pr180-review-findings.md) | v1.52.1 release diff / 1 fixed, 1 captured as a bug, 1 not a defect |
 | 2026-12-29 | [Release v1.52.0 review findings](docs/issues/2026-12-29-release-v1.52.0-neon-review.md) | Neon in two parts / 5 fixed, small points later |
 | 2026-12-20 | [Copilot PR #174 review findings](docs/issues/2026-12-20-copilot-pr174-review-findings.md) | v1.51.0 release diff / 2 fixed, 1 captured as a bug |
 | 2026-11-27 | [Argon PR #166 review findings](docs/issues/2026-11-27-argon-pr166-review-findings.md) | v1.46.0 release diff / 2 fixed, 1 P3, 1 not a defect |
 | 2026-11-25 | [Argon PR #165 review findings](docs/issues/2026-11-25-argon-pr165-review-findings.md) | v1.45.1 release diff / no change |
-| 2026-11-23 | [Argon PR #164 review findings](docs/issues/2026-11-23-argon-pr164-review-findings.md) | v1.45.0 release diff / no change |
 
 [All issues →](docs/issues/)
 
