@@ -180,3 +180,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 v1.52.1 pre-flight: changelog promoted, README and releases have the new row, approval code and hub watch documented. Left: promote test repair, hub smoke, then the PR.
 - 2027-01-01 promote-tty-limit landed (bcbb265d), PT-E1 passed: 5 of 5 planted mistakes caught. Next for v1.52.1: CI, hub deploy by the operator, read-only hub check, PR.
 - 2027-01-01 lib-foundation: the spec for a root-owned Python is ready from the security lead (branch spec/python-framework-macos-install); taken up after v1.52.1.
+- 2027-01-01 v1.52.1: hub deploy of 0f3c54af by the operator; read-only check fine (30 apps, 71 pods, no critical alert; Hostinger 49 pods, shop answers). PR #180 open, Copilot requested.

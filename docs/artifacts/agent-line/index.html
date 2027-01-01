@@ -115,7 +115,7 @@ button:hover{border-color:var(--ink)}
   <p class="gap" id="gap"></p>
 </div></section>
 
-<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2026-12-29 (v1.52.0). The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
+<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2027-01-01 (v1.52.1). The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
 
 <script>
 {
@@ -146,7 +146,7 @@ dispatch:{h:'Inside one dispatch: from approved spec to landed commit',lede:'The
  roles:{r:'Claude (coordinator and verifier)',a:'Dispatcher script: gates, worktree, ledger',b:'Worker: Luna via Codex',g:'Operator decisions'},
  S:[
  {n:'Spec',w:'r',t:'An approved spec goes in',d:['The spec names the change, the files allowed, the must and must-not rules and their evidence.','Every evidence item carries an operator-approved intent.']},
- {n:'Start gates',w:'a',t:'start refuses before anything runs',d:['A checker refuses a spec without recorded intent approval.','A file already in another open dispatch is refused unless a reason is given.','Never against main; out-of-repo projects must match a registry.'],f:'Rule on top: at most three open dispatches, one per file. Blind reviews run as child dispatches and do not count.'},
+ {n:'Start gates',w:'a',t:'start refuses before anything runs',d:['A checker looks in the chat log for the operator\'s plain yes to exactly these checks; a code ties the two together.','A file already in another open dispatch is refused unless a reason is given.','Never against main; out-of-repo projects must match a registry.'],f:'Rule on top: at most three open dispatches, one per file. Blind reviews run as child dispatches and do not count. Protected projects get a closed copy: only the newest commit, and none of the operator\'s other files.'},
  {n:'Worktree',w:'a',t:'A private copy and a frozen spec',d:['A task branch and git worktree are cut from the release branch head.','The spec and prompt are frozen in a run directory; later edits to the repo spec do not reach the worker.','A start event goes to the ledger.']},
  {n:'Worker',w:'b',t:'The worker edits files, nothing more',d:['Codex runs with a workspace-write sandbox: it can write the worktree, nothing else.','No network access, and .git is read-only, so it cannot commit or push.','It starts without the owner\'s login data: variables that look like tokens, passwords or keys are not passed on.','It runs detached; its last message is saved as a claim to check.']},
  {n:'Exit',w:'a',t:'The exit is recorded',d:['An exit marker records the exit code.','If the worker managed to commit anyway, the run is flagged VIOLATION and can never land.']},
@@ -161,7 +161,7 @@ dispatch:{h:'Inside one dispatch: from approved spec to landed commit',lede:'The
  seq:[[0,'M2b spec in, intents approved'],[1,'Gates pass: intents recorded, no file overlap'],[2,'Worktree cut from the release branch, spec frozen'],[3,'Luna works offline; .git read-only'],[4,'Exit 0, no worker commits'],[5,'Verify: mutant (f) survives'],[3,'resume: same session, correction prompt'],[4,'Exit 0 again'],[5,'Re-verify: 10 of 10 caught'],[6,'Claude commits in the worktree'],[7,'Land gates: scope in-scope'],[10,'Refused: local release branch differs from origin'],[7,'Pushed, land run again'],[8,'Merged; 3 test suites and shellcheck pass; LANDED'],[9,'Pushed; events on the Grafana dashboard']],
  rh:'Three rules make a dispatch trustworthy',
  rules:[['The worker cannot commit','It writes files in a sandbox with no network and a read-only .git. A commit by the worker is a permanent violation, not a shortcut.'],['Scope is checked by machine','Land compares every changed file with the spec. Anything extra is refused until the operator decides.'],['Everything leaves a trail','Frozen spec, saved last message, exit marker and a ledger event for each start, exit, land and refusal.']],
- gap:'The same dispatcher runs blind reviews too (Neon through agy) and other repos (tw-stock-demo, lib-foundation) through a project registry, with the same gates.'},
+ gap:'The same dispatcher runs blind reviews too (Neon through agy) and other repos (for example lib-foundation) through a project registry, with the same gates.'},
 cve:{h:'How a vulnerable image patches itself overnight',lede:'A nightly job on the hub cluster finds app images with HIGH or CRITICAL CVEs and swaps in a newer image only when that image scans clean; the app cluster then runs it only if it carries our signature. If no clean image exists yet, it orders a rebuild and tries again the next night.',
  roles:{b:'Scanners (Trivy)',r:'Hub jobs (nightly scan, 15-minute verifier)',g:'GitHub: registry, Actions, pin branch',a:'ArgoCD and the app cluster'},
  S:[
