@@ -14,7 +14,7 @@
    - Then: CI on the head, `/create-pr`, hub smoke, agent pages by hash, Copilot once.
    owner: Claude with the operator, by 2027-01-05.
 2. **Unsteady promote test** (`docs/bugs/2026-11-22-hub-promote-tty-driver-10s-deadline-fails-under-load.md`, still CLOSED): seen again 2027-01-01, one failure, 6 of 6 alone. Propose to the operator: reopen, limit 60 s. owner: Claude, by 2027-01-03.
-3. **Restore drill:** the hand-started drill on the locked M2 passed on 2026-12-31 (`20261231T131254Z`, 9 of 9, 971 s); write it into `docs/plans/v1.52.0-scheduled-dr-drill.md`. Then the 09:00 publish by the M4 (rest of SD-E2, not checked). SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
+3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
 4. **A sign that says when `/clear` is safe** (operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.
 5. **Counter that loses counts under load** (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`): open. owner: Claude, by 2027-01-05.
 
