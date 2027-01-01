@@ -10,7 +10,7 @@
 1. **v1.52.1, the rest before the release PR** (goal 2027-01-05):
    - Alert settings for Hostinger: landed `d721ffcd`, tests closed after Fable's blind review in `b387942f`, CI green on it (7 of 7, checked 2027-01-01). The operator applied them on Hostinger and Alertmanager loaded them: LIVE-VERIFIED, HC-E2 passed 2027-01-01 (mail in the mailbox, counter 5 to 7 on Hostinger, Slack 0). Nothing is open there. Detail: `docs/bugs/2027-01-01-critical-alerts-of-hostinger-have-only-the-text-message.md`.
    - The command runs from the checkout; the new promote hint reaches the hub with the next hub deploy. `deploy/hub` was `fd843ac3` (not checked again on 2027-01-01).
-   - Text messages: the gateway is unreliable (DH-E2 mail right, text message sent and not arrived). A better way to the phone is a choice of the operator after the release.
+   - Text messages: the gateway is unreliable (DH-E2 mail right, text message sent and not arrived; HC-E2 text messages almost two hours late). A better way to the phone is a choice of the operator after the release.
    - Then: CI on the head, `/create-pr`, hub smoke, agent pages by hash, Copilot once.
    owner: Claude with the operator, by 2027-01-05.
 2. **Unsteady promote test** (`docs/bugs/2026-11-22-hub-promote-tty-driver-10s-deadline-fails-under-load.md`): opened again for v1.52.1 (operator, 2027-01-01), spec written (PT-E1), approved 2027-01-01; Luna builds it since 12:13 (`promote-tty-limit`), then Claude checks and lands. owner: Claude, by 2027-01-03.
