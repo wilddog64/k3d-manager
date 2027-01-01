@@ -1,9 +1,11 @@
 # Bug: hub_promote.bats TTY driver's fixed 10 s deadline fails test 34 under load
 
-**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/tests/bin/hub_promote.bats:266), visible when it happens and harmless; a recurrence that hurts opens it again
+**Status:** OPEN — opened again 2027-01-01 (operator: "yes"); it refused one good land. Closed as won't fix from 2026-12-27 to 2027-01-01
+**Branch:** `k3d-manager-v1.52.1`
+**Waiting on:** operator decision — since 2027-01-01
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-25 — Test-only 10s wall-clock timeout in the BATS TTY driver causes flaky test failures under heavy CPU load
-**Triage:** close — operator, 2026-12-27 (was: backlog)
+**Triage:** patch → v1.52.1 — operator, 2027-01-01 ("yes" to "Do you want me to open the promote test bug again and repair it in v1.52.1?"); before: close, 2026-12-27
 **Introduced by:** `aa1196ed` (v1.43.15, `_run_promoter_tty` with `deadline = time.time() + 10`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
@@ -25,12 +27,78 @@ plus background daemons) the nested promoter can run past 10 s, and the driver's
 failure output showed only the nested setup's harmless "cloned an empty repository" warning, so the exact exit path is not
 captured.
 
-## Fix direction
-
-Make the driver wait on the child (reap with a generous ceiling, for example 60 s to match the outer alarm) instead of a short
-fixed deadline, and print which path ended the wait so a future failure is diagnosable. Reproduce first by running the suite
-under CPU load (for example, parallel `yes > /dev/null`) to confirm the 10 s path is the one that fails.
-
 ## Seen again, 2027-01-01
 
 Test 57 ("N2: rollback fails closed when the tag old SHA is absent locally") failed once in a land, which was refused. The exit code was right and the last line of the output was missing, as when the driver stops reading after 10 seconds. Alone it passed 6 of 6, and in three whole runs. Tried and not the cause on macOS: the driver does not lose the last line when the program ends first (0 of 100). It cost one land, so a ceiling of 60 seconds is proposed again.
+
+## Measured, 2027-01-01 (m4-air, macOS, the driver taken out of the file, with a stand-in program)
+
+| Program | Driver | Result |
+|---|---|---|
+| ends after 1 s | today | exit 7, last line there |
+| ends after 12 s | today | no end: stopped by hand after more than 3 minutes |
+| ends after 3 s, limit set to 1 s | today | no end: stopped after 50 s |
+| ends after 12 s | sketch of the repair | exit 7, last line there, 12 s |
+| ends after 3 s, limit set to 1 s | sketch of the repair | exit 124 and the reason, 1 s |
+
+So a program that needs more than 10 seconds makes the driver wait without an end on macOS: nobody reads the terminal, the program cannot end, and the driver waits for it. **Not proven:** that this limit caused the lost line of 2027-01-01; that run did end. After the repair a run cannot pass the limit without a reason in its output, so the next failure, if any, names its cause.
+
+## Change
+
+Only `scripts/tests/bin/hub_promote.bats`; the promote program stays as it is.
+
+1. `_run_promoter_tty`: the limit is 60 seconds by a monotonic clock; `PROMOTER_TTY_LIMIT` (seconds) changes it for a test.
+2. The driver reads until the program has ended, and then reads what is left in the terminal, for at most 5 seconds.
+3. At the limit it kills the process group of the program, collects it, adds the line `promoter tty driver: no end after <N> s, stopped` to the output and ends with 124. It never waits without a limit.
+4. The answer after `Type 'promote' to continue:` and the move of `MOVE_HUB_SHA` before it stay exactly as they are.
+5. Test "G regression": the outer `alarm 60` becomes `alarm 120` in both branches, so that the inner limit speaks first.
+
+## Tests
+
+New, in the same file. Each puts a stand-in in the place of `$WORK/bin/k3dm-hub-promote`, after a check that `$WORK` is below `$BATS_TEST_TMPDIR`:
+
+| Test | Red when |
+|---|---|
+| T1 a program that prints its last line after 12 s and ends with 7: last line there, status 7 | the code before (no end: prove it with `BATS_TEST_TIMEOUT=40`); limit back at 10 s |
+| T2 a program that never ends, with a child that holds the terminal, limit 2 s: status 124, the reason, back in less than 15 s, both processes gone | the code before; no kill of the group; no reason line |
+| T3 a program that prints 200 lines and ends at once with 0: line 200 there, no reason line (positive control for T2) | the read after the end is gone (on Linux; on macOS the system keeps the program until all is read) |
+
+## Contract readers
+
+`_run_promoter_tty` is called only in `scripts/tests/bin/hub_promote.bats`. `PROMOTER_TTY_LIMIT` is new and read only there. Nothing outside the tests runs this code.
+
+## Acceptance
+
+```yaml
+must:
+  - a promote test whose program needs more than 10 seconds still gets its whole output and its exit code
+  - a program that never ends is stopped at the limit, and the output says so
+  - all tests of the file that were green before are green, under bash 5 and bash 3.2
+must_not:
+  - the driver waits without a limit, or leaves a process behind
+  - a stop at the limit looks like a normal end of the promote program
+  - bin/k3dm-hub-promote is changed
+evidence:
+  - id: PT-E1
+    kind: offline
+    proves: all must and must_not; each test red on the code before or with the planted mistake of its row
+    intent: The promote test gives a slow Mac 60 seconds instead of 10, and when it stops a program it says why. The promote command itself does not change.
+interface:
+  - PROMOTER_TTY_LIMIT, seconds, only in this test file
+```
+
+## Files
+
+`scripts/tests/bin/hub_promote.bats`
+
+## Rules for the worker
+
+- Read the whole of `_run_promoter_tty` and the test "G regression" first. Keep LF line endings; no other change in the file.
+- Run the new tests and the whole file under bash 5, and the new tests with a PATH whose first `bash` is `/bin/bash` 3.2. `BATS_SHELL` does not do this.
+- Commit message: `test(hub-promote): a slow promote test gets 60 seconds and says why it stops`. Report the commit.
+
+## What not to do
+
+- Do NOT change `bin/k3dm-hub-promote`, `memory-bank/` or any other file.
+- Do NOT retry or skip a test that fails.
+- Do NOT create a pull request, and do NOT skip hooks (`--no-verify`).

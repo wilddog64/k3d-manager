@@ -171,3 +171,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 blind review (Fable) of the alert settings for Hostinger: three gaps in the tests closed, program unchanged. Next: CI green, hub deploy and the command by the operator, one marked test alert.
 - 2027-01-01 HC-E2 passed: a critical alert of Hostinger reaches the mailbox (live-verified). Session handoff written; older sections in memory-bank/archive/activeContext-2027-01-01.md.
 - 2027-01-01 SD-E2 of the restore drill passed: 9 of 9 on the locked M2, published by the 09:00 timer of the M4; the daily freshness check is green again. SD-E3 after Sunday 2027-01-03.
+- 2027-01-01 unsteady promote test opened again for v1.52.1 (operator: "yes"). Measured: after 10 seconds its driver waits without an end on macOS. Spec written, waits for approval of PT-E1.
