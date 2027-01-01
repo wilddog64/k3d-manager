@@ -158,3 +158,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-31 A private tool was released after two rounds of review; the second reader found a gap that the first one had missed, and the security lead confirmed it. Lesson: judge a gate by what the merge reaches, not by the name of the branch.
 - 2026-12-31 A private release passed its review and waits for the operator. The reviewer found that the way back to the older version was broken, although the way forward was well tested. Lesson: test the rollback after the new version has run once, not only the update.
 - 2026-12-31: idea recorded: a check for dead links and replaced notes in the agent's memory (29 of 556 links are dead today). Private projects: work on their next releases, kept in the private notes.
+- 2026-12-31: session handoff written; the earlier one is in `memory-bank/archive/activeContext-2026-12-31.md`. A private release is tested and waits for the operator.
