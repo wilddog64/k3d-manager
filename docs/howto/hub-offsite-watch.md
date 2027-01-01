@@ -33,6 +33,11 @@ apply the Hostinger rule and check it with:
 ```sh
 make hub-watch
 make hub-watch-status
+```
+
+Bring the alert settings to Hostinger. Run this on the hub, because it reads the hub's Vault:
+
+```sh
 make alertmanager-config CONTEXT=ubuntu-hostinger
 ```
 

@@ -54,6 +54,8 @@ To re-render and apply only the hub Alertmanager Secret after changing the templ
 from Vault and never prints the rendered configuration. Hostinger receives the SMS gateway and mail
 configuration; the Hub-only Slack address is not read for that context. Text messages can be hours
 late, so rely on the mailbox for critical alerts.
+Run both commands on the hub, also after a change of the mail password or an address in Vault: until
+then each cluster keeps the old one.
 
 The operator verifies the deployed route tree and a delivered `KubeJobFailed` email after
 deployment; this guide covers the repository-side checks only. The behaviour test renders the

@@ -321,12 +321,17 @@ EOF
     export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts" CAPTURE="$2" CALLS="$3"
     source "$4"
     observability_alertmanager_config ubuntu-hostinger || { cat "$CALLS" >&2; exit 30; }
+    [[ "$(grep -c "^kubectl:apply " "$CALLS")" == 1 ]] || exit 24
+    grep -q "^kubectl:apply .*--context ubuntu-hostinger " "$CALLS" || exit 25
+    if grep -q "^curl:.*alertmanager-slack" "$CALLS"; then exit 26; fi
     critical="$(awk "/^  - name:/ { inside = (\$3 == \"sms-critical\") } inside" "$CAPTURE")"
     grep -q "to: .*operator@example.invalid" <<<"$critical" || exit 20
     grep -q "to: .*555@example.invalid" <<<"$critical" || exit 21
     if grep -q "slack_configs:\|hooks.slack.com" "$CAPTURE"; then exit 22; fi
     observability_alertmanager_config || { cat "$CALLS" >&2; exit 31; }
     grep -q "hooks.slack.com/services/T000/B000/secret" "$CAPTURE" || exit 23
+    grep -q "^curl:.*alertmanager-slack" "$CALLS" || exit 27
+    [[ "$(grep -c "^kubectl:apply .*--context k3d-k3d-cluster " "$CALLS")" == 1 ]] || exit 28
   ' _ "${BATS_TEST_DIRNAME}/../../.." "${capture}" "${calls}" "${OBSERVABILITY_PLUGIN}"
   [ "${status}" -eq 0 ]
   grep -q -- "--context ubuntu-hostinger" "${calls}"
@@ -345,7 +350,9 @@ EOF
     curl() { printf called >> "$CALLS"; }
     export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts" CALLS="$2"
     source "$3"
-    observability_alertmanager_config "x; touch marker" && exit 10
+    for wrong in "x; touch marker" ubuntu-k3s ubuntu-hostinger-2 k3d-other k3d-k3d-cluster-2 " ubuntu-hostinger"; do
+      observability_alertmanager_config "$wrong" && exit 10
+    done
     observability_alertmanager_config ubuntu-hostinger extra && exit 11
     [[ ! -e "$CALLS" ]]
   ' _ "${BATS_TEST_DIRNAME}/../../.." "${calls}" "${OBSERVABILITY_PLUGIN}"

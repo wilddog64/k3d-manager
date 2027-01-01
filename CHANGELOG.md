@@ -8,6 +8,7 @@
 - A new fixable bug in a system library (glibc, OpenSSL, musl) sends one message for each image; the known list stays silent.
 - The document search database (pgvector) can no longer gain more rights through a setuid program.
 - A critical alert goes to the text message, the mailbox and the private Slack; before, only to the text message.
+- `make alertmanager-config CONTEXT=ubuntu-hostinger` brings the alert settings to Hostinger too, so a critical alert there also reaches the mailbox; the Slack address stays on the hub.
 - A new plan, bug, issue or idea of a private project is refused here and belongs in that project's own repository.
 - The hub no longer opens the local Argo CD address by itself; use the public name. A sandbox renews the certificate of its local address when less than 10 days are left.
 - When the hub is dead, or runs but its alerts do not get out, Hostinger sends an e-mail after about 20 minutes and a text message after about 35. The operator installs it with `make install-hub-heartbeat` on the hub and `make hub-watch`.
