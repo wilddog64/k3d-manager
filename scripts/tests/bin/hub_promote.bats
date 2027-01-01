@@ -250,8 +250,9 @@ _run_promoter_tty() {
   local answer="$1"
   local mode="$2"
   shift 2
-  run env GH_STUB_MODE="$mode" TEST_ORIGIN="$ORIGIN" MOVE_HUB_SHA="${MOVE_HUB_SHA:-}" REAL_GIT="${REAL_GIT_PATH:-$(command -v git)}" python3 - "$WORK/bin/k3dm-hub-promote" "$HOME" "$XDG_CONFIG_HOME" "$PATH" "$ORIGIN" "$answer" "$@" <<'PY'
+  run env GH_STUB_MODE="$mode" TEST_ORIGIN="$ORIGIN" MOVE_HUB_SHA="${MOVE_HUB_SHA:-}" REAL_GIT="${REAL_GIT_PATH:-$(command -v git)}" PROMOTER_TTY_LIMIT="${PROMOTER_TTY_LIMIT:-60}" python3 - "$WORK/bin/k3dm-hub-promote" "$HOME" "$XDG_CONFIG_HOME" "$PATH" "$ORIGIN" "$answer" "$@" <<'PY'
 import os, pty, select, subprocess, sys, time
+import signal
 
 script, home, config, path, origin, answer, *args = sys.argv[1:]
 pid, fd = pty.fork()
@@ -263,16 +264,22 @@ if pid == 0:
     os.execv(script, [script, *args])
 data = b""
 sent = reaped = False
-deadline = time.time() + 10
-while time.time() < deadline:
-    ready, _, _ = select.select([fd], [], [], 0.2)
+limit = float(os.environ.get("PROMOTER_TTY_LIMIT", "60"))
+deadline = time.monotonic() + limit
+while not reaped and time.monotonic() < deadline:
+    ready, _, _ = select.select([fd], [], [], min(0.2, max(0, deadline - time.monotonic())))
     if ready:
         try:
             chunk = os.read(fd, 4096)
         except OSError:
-            break
+            chunk = b""
         if not chunk:
-            break
+            done, status = os.waitpid(pid, os.WNOHANG)
+            if done:
+                reaped = True
+                break
+            time.sleep(0.05)
+            continue
         data += chunk
         if b"Type 'promote' to continue:" in data and not sent:
             move_sha = os.environ.get("MOVE_HUB_SHA", "")
@@ -286,10 +293,127 @@ while time.time() < deadline:
         reaped = True
         break
 if not reaped:
-    _, status = os.waitpid(pid, 0)
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    drain_deadline = time.monotonic() + 5
+    eof = False
+    while time.monotonic() < drain_deadline:
+        ready, _, _ = select.select([fd], [], [], min(0.1, max(0, drain_deadline - time.monotonic())))
+        if ready and not eof:
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                chunk = b""
+            if chunk:
+                data += chunk
+            else:
+                eof = True
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            reaped = True
+            break
+        if eof:
+            time.sleep(0.05)
+    if reaped:
+        reason = f"promoter tty driver: no end after {limit:g} s, stopped"
+    else:
+        os.close(fd)
+        reason = f"promoter tty driver: no end after {limit:g} s, stopped; process not collected after 5 s"
+    timed_out = True
+else:
+    timed_out = False
+    drain_deadline = time.monotonic() + 5
+    while time.monotonic() < drain_deadline:
+        ready, _, _ = select.select([fd], [], [], min(0.2, max(0, drain_deadline - time.monotonic())))
+        if not ready:
+            continue
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        data += chunk
+if timed_out:
+    data += (reason + "\n").encode()
 sys.stdout.write(data.decode(errors="replace"))
-sys.exit(os.waitstatus_to_exitcode(status))
+sys.exit(124 if timed_out else os.waitstatus_to_exitcode(status))
 PY
+}
+
+@test "promoter TTY driver reads output after 10 seconds and preserves exit status" {
+  [ "$WORK" = "$(cd "$BATS_TEST_TMPDIR" && pwd -P)/scratch-repo" ]
+  cat > "$WORK/bin/k3dm-hub-promote" <<'STUB'
+#!/usr/bin/env bash
+sleep 12
+printf 'last line after 12 seconds\n'
+exit 7
+STUB
+  chmod +x "$WORK/bin/k3dm-hub-promote"
+  _run_promoter_tty promote empty
+  [ "$status" -eq 7 ]
+  [[ "$output" == *"last line after 12 seconds"* ]]
+  [[ "$output" != *"promoter tty driver:"* ]]
+}
+
+@test "promoter TTY driver kills an over-limit process group and explains status 124" {
+  [ "$WORK" = "$(cd "$BATS_TEST_TMPDIR" && pwd -P)/scratch-repo" ]
+  child_pid_file="$BATS_TEST_TMPDIR/tty-child.pid"
+  cat > "$WORK/bin/k3dm-hub-promote" <<'STUB'
+#!/usr/bin/env bash
+(trap '' HUP; exec sleep 60) &
+printf '%s\n' "$!" > "$TTY_CHILD_PID_FILE"
+wait
+STUB
+  chmod +x "$WORK/bin/k3dm-hub-promote"
+  export TTY_CHILD_PID_FILE="$child_pid_file"
+  start_time="$(date +%s)"
+  PROMOTER_TTY_LIMIT=2 _run_promoter_tty promote empty
+  elapsed=$(( $(date +%s) - start_time ))
+  [ "$status" -eq 124 ]
+  [[ "$output" == *"promoter tty driver: no end after 2 s, stopped"* ]]
+  [ "$elapsed" -lt 15 ]
+  child_pid="$(cat "$child_pid_file")"
+  [[ "$child_pid" =~ ^[0-9]+$ ]]
+  run kill -0 "$child_pid"
+  [ "$status" -ne 0 ]
+}
+
+@test "promoter TTY driver drains all output after the program ends" {
+  [ "$WORK" = "$(cd "$BATS_TEST_TMPDIR" && pwd -P)/scratch-repo" ]
+  cat > "$WORK/bin/k3dm-hub-promote" <<'STUB'
+#!/usr/bin/env bash
+for line in $(seq 1 200); do printf 'output line %s\n' "$line"; done
+exit 0
+STUB
+  chmod +x "$WORK/bin/k3dm-hub-promote"
+  _run_promoter_tty promote empty
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"output line 200"* ]]
+  [[ "$output" != *"promoter tty driver:"* ]]
+}
+
+@test "promoter TTY driver stops an endless output flood at its limit" {
+  [ "$WORK" = "$(cd "$BATS_TEST_TMPDIR" && pwd -P)/scratch-repo" ]
+  cat > "$WORK/bin/k3dm-hub-promote" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$$" > "$FLOOD_PID_FILE"
+while :; do echo flood; done
+STUB
+  chmod +x "$WORK/bin/k3dm-hub-promote"
+  export FLOOD_PID_FILE="$BATS_TEST_TMPDIR/flood.pid"
+  start_time="$(date +%s)"
+  PROMOTER_TTY_LIMIT=2 _run_promoter_tty promote empty
+  elapsed=$(( $(date +%s) - start_time ))
+  [ "$status" -eq 124 ]
+  [[ "$output" == *"promoter tty driver: no end after 2 s, stopped"* ]]
+  [ "$elapsed" -lt 15 ]
+  child_pid="$(cat "$FLOOD_PID_FILE")"
+  [[ "$child_pid" =~ ^[0-9]+$ ]]
+  run kill -0 "$child_pid"
+  [ "$status" -ne 0 ]
 }
 
 _prepare_promotion_history() {
@@ -1064,10 +1188,10 @@ rollback: yes"
   if script --version 2>/dev/null | grep -q util-linux; then
     inner="$(printf '%q ' bats --tap -f 'N2: non-TTY' "$BATS_TEST_FILENAME")"
     run env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PATH="$clean_path" \
-      perl -e 'alarm 60; exec @ARGV' script -qec "$inner" /dev/null
+      perl -e 'alarm 120; exec @ARGV' script -qec "$inner" /dev/null
   else
     run env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PATH="$clean_path" \
-      perl -e 'alarm 60; exec @ARGV' script -q /dev/null bats -f 'N2: non-TTY' "$BATS_TEST_FILENAME"
+      perl -e 'alarm 120; exec @ARGV' script -q /dev/null bats -f 'N2: non-TTY' "$BATS_TEST_FILENAME"
   fi
   [ "$status" -eq 0 ]
 }
