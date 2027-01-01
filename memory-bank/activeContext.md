@@ -9,8 +9,8 @@
 
 **Can finish next session**
 
-1. **Private release (ai-stock):** tested, waits for the operator's Promote, then an install with its own yes. Steps in the private notes, part 1. owner: operator, then Claude, by 2027-01-03.
-2. **CI:** green on `3caa1698` (7 of 7 checks, checked 2026-12-31). The push of this handoff starts a new run: look again right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude, by 2027-01-05.
+1. **Private release (ai-stock):** tested, waits for the operator's Promote, then an install with its own yes. Steps in the private notes, "START HERE" on top (newer than part 1). owner: operator, then Claude, by 2027-01-03.
+2. **CI:** green on `f3d80bcc` (7 of 7 checks, checked 2026-12-31). Look again right before the release PR. The counter that loses counts under load is still open (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`). owner: Claude, by 2027-01-05.
 3. **v1.52.1, the rest before the release PR:**
    - `clone-tools` landed (`da4a6b84`, offline_tested, checked by the security lead). IW-E2, one real start and resume on a scratch project, is open.
    - Record WD-E2 as shown live: the Slack message of 2026-12-30 "webhook is up, but its health report is late" and the `health report slow` line in the webhook log.
