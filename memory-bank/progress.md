@@ -204,3 +204,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-02 raptor version names LANDED on raptor `v0.0.8` (`5a560c3`, 523 tests). Two red landings came from the temporary folder below the home folder, not from the code. Open: live check VN-E2 with `raptor-v0.0.9`.
 - 2027-01-02 Late end of a critical alert: CE-E1 and CE-E2 approved by the operator, Luna builds (`critical-alert-end-sooner`).
 - 2027-01-02 Embedding counter: EC-E1 approved by the operator, Luna builds (`embedding-counter-busy`).
+- 2027-01-02 Argo CD CVE scan repair LANDED (`f086b0b8`), AC-E1 passed (29 planted mistakes caught after Claude rewrote the tests). Open: hub deploy and AC-E2 by the operator.
