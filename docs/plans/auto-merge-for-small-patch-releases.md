@@ -7,7 +7,7 @@
 
 ## Facts (read only, GitHub API, 2027-01-01)
 
-- `main` needs one review and `enforce_admins` is on. The list of **required checks is empty**: GitHub would accept a merge with red tests. Only our own routine stops it.
+- `main` needs one review and `enforce_admins` is on. The list of **required checks was empty** until step 1: GitHub would have accepted a merge with red tests.
 - The ruleset `main` forbids only a deletion and a forced push.
 - Auto-merge is switched off for the repository.
 - All commits come from the operator's account, and nobody can approve their own PR. So each release needs `enforce_admins` off for some minutes. In this time every rule of `main` is off for the owner, also a required check.
@@ -15,6 +15,8 @@
 - v1.52.1 had 204 files, v1.51.2 had 240, v1.51.1 had 624. With the conditions below, v1.52.1 would have waited for the operator: it changed gates and had an open gap.
 
 ## Step 1: GitHub requires the checks (useful also without auto-merge)
+
+**Done 2027-01-01** (operator: "yes" to "Shall I run this command now, so that `main` of k3d-manager requires these nine checks?"). Read back: nine checks, each bound to its app; one review and `enforce_admins` as before. Way back: the same call with an empty list.
 
 Required on `main`, from the CI of PR #180: `lint`, `test (1)` to `test (4)`, `test-python`, `alertmanager-behaviour`, `CodeQL`, `GitGuardian Security Checks`. The operator or Claude sets them by one API call, after the operator's yes; the command, the state before and the way back are shown first.
 
@@ -53,6 +55,6 @@ Minor and major releases, deploys to the hub, changes on Hostinger, Promote in r
 
 ## Open questions for the operator, asked one at a time
 
-1. May step 1 be done now, ahead of the rest? Recommendation: yes.
+1. Answered, 2027-01-01: "yes"; step 1 is done.
 2. Who gives the one review that `main` needs? (a) a small GitHub App that approves only when `release-ready` is green; (b) no required review any more, the required checks replace it. Recommendation: (a), because (b) opens `main` for every other PR too. The security lead reads this first.
 3. How many files may a patch release have to merge by itself? Recommendation: 50, without documents.

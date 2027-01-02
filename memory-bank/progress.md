@@ -189,3 +189,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 SM-E1 and SM-E2 (shop repair) approved by the operator; Luna builds it.
 - 2027-01-01 shop-namespace-labels dispatched to Luna for v1.52.2. Drafts of the auto-merge plan and the live-check plan written; questions to the operator one at a time.
 - 2027-01-01 required checks tested on a throwaway branch (a red check blocks, a skipped job counts as green); the change on `main` waits for the operator.
+- 2027-01-01 `main` requires nine checks (operator: "yes"), read back; both Dependabot PRs have all nine.

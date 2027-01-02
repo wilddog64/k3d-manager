@@ -11,7 +11,7 @@
    - v1.52.2, four bugs: the shop first (cause proven 2027-01-01: our own refresh removes the mesh label; SM-E1 and SM-E2 approved, Luna builds `shop-namespace-labels`; until it is live no refresh of Hostinger without a restart of the three shop services after it), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
    - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
    - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
-   - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, three open questions, required CI checks on `main` first. Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
+   - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, two open questions; step 1 is done: `main` requires nine checks since 2027-01-01 (a renamed CI job must be renamed there too, else every PR waits). Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
    - Text messages: the gateway is unreliable. A better way to the phone is a choice of the operator.
    owner: Claude.
 2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.
