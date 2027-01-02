@@ -205,3 +205,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-02 Late end of a critical alert: CE-E1 and CE-E2 approved by the operator, Luna builds (`critical-alert-end-sooner`).
 - 2027-01-02 Embedding counter: EC-E1 approved by the operator, Luna builds (`embedding-counter-busy`).
 - 2027-01-02 Argo CD CVE scan repair LANDED (`f086b0b8`), AC-E1 passed (29 planted mistakes caught after Claude rewrote the tests). Open: hub deploy and AC-E2 by the operator.
+- 2027-01-02 Late end of a critical alert LANDED (`a5bd6499`), CE-E1 passed. Open: `make alertmanager-config` on the hub and for Hostinger by the operator, then CE-E2.
