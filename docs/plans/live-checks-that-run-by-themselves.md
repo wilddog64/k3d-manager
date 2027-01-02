@@ -44,3 +44,10 @@ The checks run as the hub's user, with a read-only account on each cluster: `get
 
 1. Where does a red result go first: only Slack, or also the mailbox? Recommendation: Slack at once, the mailbox when it is red twice in a row.
 2. Part 1 with the shop check first, and parts 2 and 3 later? Recommendation: yes, part 1 is small and closes the hole of 2026-12-31.
+
+## Security review (security lead, 2027-01-02): cleared for dispatch once these points are in
+
+- **Rights, the deny side:** also no `port-forward`, no `proxy`, no sensitive ConfigMap, and no pod logs unless a check needs them. Per namespace where the check allows it.
+- **"No free shell text" is enforced:** a validator reads each line of the list and refuses anything outside the fixed readers. `must_not`: a line with shell text runs.
+- **The mark `live_verified` by a machine (part 3):** only when the check ran on the exact commit with the change, was shown red once, and the trusted runner wrote it. The mark says that a machine gave it. A second reader has read the check before; for a security check this is the security lead.
+- **Question 2:** the security lead agrees, part 1 with the shop check first.

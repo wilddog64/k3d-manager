@@ -58,3 +58,12 @@ Minor and major releases, deploys to the hub, changes on Hostinger, Promote in r
 1. Answered, 2027-01-01: "yes"; step 1 is done.
 2. Who gives the one review that `main` needs? (a) a small GitHub App that approves only when `release-ready` is green; (b) no required review any more, the required checks replace it. Recommendation: (a), because (b) opens `main` for every other PR too. The security lead reads this first.
 3. How many files may a patch release have to merge by itself? Recommendation: 50, without documents.
+
+## Security review (security lead, 2027-01-02): cleared for dispatch once these points are in
+
+- **Before the app gives reviews:** turn on "dismiss stale reviews" for `main`. Else the app approves commit X, commit Y is pushed, and Y merges on the approval of X.
+- **Base is current:** turn on "up to date before merge" for `main`, or `release-ready` proves it. Else the checks ran on an older `main`.
+- **Skipped or neutral is not passed.** `release-ready` reads the result of CodeQL, GitGuardian and the gate checks on the head commit itself. Only "success" counts. A merge by the operator keeps the behaviour of today.
+- **The protected list is exact paths, and holds itself:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/rules.md`, `.githooks/`, the `block-*` hooks, `scripts/check-*.py`, `scripts/lib/spec_intent.py`, the plugins and templates of Vault and ESO, `.github/`, and the list file. Each entry gets a `must_not`. A change of branch protection is never by itself.
+- **The live result** names its commit and is written by the trusted runner only, never by a file of the pull request.
+- **Question 2:** the security lead also recommends the GitHub App, for this repository only, with the right to approve and no other, and only when `release-ready` is green for that commit. The way without a required review weakens every pull request. With the app, nobody has to turn off `enforce_admins` for a merge.
