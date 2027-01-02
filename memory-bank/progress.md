@@ -196,3 +196,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 Shop repair LIVE-VERIFIED: operator deployed `b3370802` and ran one refresh of Hostinger; mesh label kept, products 200, orders 401, same three pods, no mesh error. Two 502 of about 10 seconds during the refresh (tunnel and frontend restart, as before). One of four v1.52.2 bugs done.
 - 2027-01-01 Argo CD CVE scan: second cause found on the hub, the keys for mail and PagerDuty are empty. Question to the operator: way of the alert (recommended: metric, then Alertmanager).
 - 2027-01-02 Argo CD CVE scan: operator chose way A (metric, Prometheus, Alertmanager). Measured: v3.5.13 has 27 serious CVEs, v3.6.7 has 15, the upgrade removes 12. Question open: alert only when an upgrade removes at least one.
+- 2027-01-02 Argo CD CVE scan: plan written (11 tests, checks AC-E1 and AC-E2), sent to Neon for review.
