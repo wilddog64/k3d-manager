@@ -1,4 +1,4 @@
-## Handoff — 2027-01-01 10:10 PST — v1.52.1 is released, v1.52.2 started — START HERE
+## Handoff — 2027-01-01, changed 2027-01-02 — v1.52.2 is released, v1.53.0 is open — START HERE
 
 - **Read first, private:** `~/.local/share/k3d-manager/private-notes/2027-01-01-handoff-private.md`: the private projects. This repo is public: copy nothing from it.
 - **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English, short answers, facts first, one question last.
@@ -7,8 +7,11 @@
 
 **Can finish next session**
 
+0. **v1.52.2 is released** (2027-01-02, PR #185, merge `c5d93548`, tag `v1.52.2`); protection of `main` is back on. Branch now: `k3d-manager-v1.53.0` (five plans, full). The lines on v1.52.1 and v1.52.2 below are history.
+   - raptor-b page (`raptor-b-a3-page`, raptor v0.0.8): built and tested, waits for the security lead's read; the worktree must not change until then (digests in `evidence/raptor-b-a3-round-5`).
+   - Drafts: `docs/plans/remote-test-for-more-projects.md` (release open), `docs/plans/worker-on-the-m2.md`; raptor `docs/plans/v0.0.8-review-by-itself-part-1.md` (not committed there).
 1. **v1.52.1 is released** (2027-01-01, PR #180, merge `df235520`, tag `v1.52.1`); protection of `main` is back on; agent pages published from the tag. Branch now: `k3d-manager-v1.52.2`.
-   - v1.52.2, four bugs: the shop first (DONE, LIVE-VERIFIED 2027-01-01: `218b0ed3`, hub at `b3370802`, one refresh of Hostinger kept the mesh label; a refresh is safe again); next the Argo CD CVE scan (found: its mail and PagerDuty keys are empty on the hub, so `curl` alone does not help; operator chose way A, through Prometheus, and an alert only when the newest version removes a serious CVE; plan AC-E1/AC-E2 written in the bug doc; Neon: ready with fixes, all in; LIVE-VERIFIED `f086b0b8`), the late end of a critical alert (LIVE-VERIFIED `a5bd6499`), the embedding counter (VERIFIED `0310c2ef`). Hub at `3da84f53`. All four are proven. Next: the release PR for v1.52.2.
+   - v1.52.2, four bugs: the shop first (DONE, LIVE-VERIFIED 2027-01-01: `218b0ed3`, hub at `b3370802`, one refresh of Hostinger kept the mesh label; a refresh is safe again); next the Argo CD CVE scan (found: its mail and PagerDuty keys are empty on the hub, so `curl` alone does not help; operator chose way A, through Prometheus, and an alert only when the newest version removes a serious CVE; plan AC-E1/AC-E2 written in the bug doc; Neon: ready with fixes, all in; LIVE-VERIFIED `f086b0b8`), the late end of a critical alert (LIVE-VERIFIED `a5bd6499`), the embedding counter (VERIFIED `0310c2ef`). Hub at `3da84f53`. All four are proven. Release PR #185 is open; it waits for CI, Copilot, the agent pages (by hash) and the merge.
    - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
    - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
    - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, two open questions; step 1 is done: `main` requires nine checks since 2027-01-01 (a renamed CI job must be renamed there too, else every PR waits). Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
