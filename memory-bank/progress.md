@@ -183,3 +183,29 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 v1.52.1: hub deploy of 0f3c54af by the operator; read-only check fine (30 apps, 71 pods, no critical alert; Hostinger 49 pods, shop answers). PR #180 open, Copilot requested.
 - 2027-01-01 agent pages for v1.52.1 approved by the operator ("yes", hash 284746d0b487…, full hash in PR #180); publish after the tag.
 - 2027-01-01 PR #180 reviewed by Copilot: one point is wanted behaviour, one is a real gap in the approval code (captured, operator decides if it blocks), CodeQL point repaired.
+- 2027-01-01 v1.52.1 RELEASED: PR #180 merged (df235520), tag and GitHub release, protection of main restored, branch k3d-manager-v1.52.2 cut from the merge.
+- 2027-01-01 shop bug: cause proven (apply of an almost empty namespace in the refresh removes the mesh label), not the server restart. Auto-merge plan agreed by the operator.
+- 2027-01-01 plan for the shop repair written (SM-E1, SM-E2), waits for approval; plan for automatic live checks agreed.
+- 2027-01-01 SM-E1 and SM-E2 (shop repair) approved by the operator; Luna builds it.
+- 2027-01-01 shop-namespace-labels dispatched to Luna for v1.52.2. Drafts of the auto-merge plan and the live-check plan written; questions to the operator one at a time.
+- 2027-01-01 required checks tested on a throwaway branch (a red check blocks, a skipped job counts as green); the change on `main` waits for the operator.
+- 2027-01-01 `main` requires nine checks (operator: "yes"), read back; both Dependabot PRs have all nine.
+- 2027-01-01 Shop repair LANDED `218b0ed3` (Luna; three weak tests repaired and one added by Claude; one test of the worker could hang because its stand-in read from stdin). SM-E1 passed, SM-E2 waits for the hub deploy. raptor version names built and checked, with the security lead before the landing. t-rex manual pushed.
+- 2027-01-01 Shop repair: all 7 checks green on `b3370802`. State before the refresh captured read only: `shopping-cart-apps` has the mesh label, products 200, orders 401. Operator has the commands for hub deploy, refresh and the way back.
+- 2027-01-01 security-checks v0.3.1 promoted through raptor by the operator: main and tag `v0.3.1` at `2e53f55`, content equal to the tested `f9963c5`. The hub still has `0f3c54af`: shop repair not deployed yet, no refresh ran.
+- 2027-01-01 Shop repair LIVE-VERIFIED: operator deployed `b3370802` and ran one refresh of Hostinger; mesh label kept, products 200, orders 401, same three pods, no mesh error. Two 502 of about 10 seconds during the refresh (tunnel and frontend restart, as before). One of four v1.52.2 bugs done.
+- 2027-01-01 Argo CD CVE scan: second cause found on the hub, the keys for mail and PagerDuty are empty. Question to the operator: way of the alert (recommended: metric, then Alertmanager).
+- 2027-01-02 Argo CD CVE scan: operator chose way A (metric, Prometheus, Alertmanager). Measured: v3.5.13 has 27 serious CVEs, v3.6.7 has 15, the upgrade removes 12. Question open: alert only when an upgrade removes at least one.
+- 2027-01-02 Argo CD CVE scan: plan written (11 tests, checks AC-E1 and AC-E2), sent to Neon for review.
+- 2027-01-02 Argo CD CVE scan: Neon reviewed the plan (READY WITH FIXES, four blocking points, all confirmed and in). Waits for the approval of AC-E1 and AC-E2. Four ideas added for the groom of 01-03.
+- 2027-01-02 Argo CD CVE scan: checks approved by the operator, Luna builds. raptor version names: Opus 4.8 found one hole (`raptor-1.2.3` merged without a tag), closed by Claude, landing next.
+- 2027-01-02 Security review of the two drafts (auto-merge, automatic live checks) is in both plans. Open for the operator, asked one at a time: two switches of the branch protection and who gives the review (app recommended by both); where a red live check goes; part 1 first.
+- 2027-01-02 Plans written for the last two bugs of v1.52.2 (late end of a critical alert, embedding counter); both wait for the operator's approval of their checks. raptor version names: first landing refused by a red test whose output was lost; the same tests passed in a second run (523), landing repeated.
+- 2027-01-02 raptor version names LANDED on raptor `v0.0.8` (`5a560c3`, 523 tests). Two red landings came from the temporary folder below the home folder, not from the code. Open: live check VN-E2 with `raptor-v0.0.9`.
+- 2027-01-02 Late end of a critical alert: CE-E1 and CE-E2 approved by the operator, Luna builds (`critical-alert-end-sooner`).
+- 2027-01-02 Embedding counter: EC-E1 approved by the operator, Luna builds (`embedding-counter-busy`).
+- 2027-01-02 Argo CD CVE scan repair LANDED (`f086b0b8`), AC-E1 passed (29 planted mistakes caught after Claude rewrote the tests). Open: hub deploy and AC-E2 by the operator.
+- 2027-01-02 Late end of a critical alert LANDED (`a5bd6499`), CE-E1 passed. Open: `make alertmanager-config` on the hub and for Hostinger by the operator, then CE-E2.
+- 2027-01-02 Embedding counter LANDED and VERIFIED (`d5814c55`, `0310c2ef`), EC-E1 passed; one extra test file approved by the operator. All four bugs of v1.52.2 are in the code. Next: CI, hub deploy, alert settings on both clusters, AC-E2 and CE-E2 (operator), then the release PR.
+- 2027-01-02 Hub at `3da84f53` (operator), alert settings on hub and Hostinger. CE-E2 passed: LIVE-VERIFIED. AC-E2: scan ended well, its numbers equal a scan by hand (26 HIGH, 1 CRITICAL, 12 removed by v3.6.7), alert active; waits for the mail. Captured: nightly test run has too few open files for one test (P3).
+- 2027-01-02 AC-E2 passed: Argo CD CVE scan LIVE-VERIFIED. All four bugs of v1.52.2 are proven. Next: release PR.

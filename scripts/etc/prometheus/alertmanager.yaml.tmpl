@@ -28,6 +28,7 @@ route:
     - matchers:
         - severity = critical
       receiver: sms-critical
+      group_interval: 5m
     - matchers:
         - alertname =~ "KubeJobFailed|KubeJobNotCompleted|E2EVerificationFailing|E2EVerificationStale|DRDrillFailed|DRDrillStale|OrbStackUpdateAvailable|PrometheusDuplicateTimestamps"
       receiver: platform-warning

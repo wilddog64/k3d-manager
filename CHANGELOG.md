@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [1.52.2] - 2027-01-02
+
+**Summary:** Four bug fixes: a refresh no longer breaks the shop, the Argo CD scan tells its result, the end of a critical alert comes after minutes, and the embedding counter loses no counts.
+
+### Fixed
+- A refresh of a cluster keeps the labels of a namespace that exists already. Before, it removed the mesh label of the shop, and products, orders and basket failed until three services were restarted.
+- The nightly scan of Argo CD tells its result: an alert comes when the newest version removes serious CVEs, or when no scan has succeeded for 36 hours. Before, its mails were never sent. The job no longer holds a mail or PagerDuty key and no longer downloads `kubectl`. A broken report ends the job.
+- The end of a critical alert is told after about 5 minutes, not after up to 2 hours. It works after `make alertmanager-config` on the hub, and with `CONTEXT=ubuntu-hostinger` for Hostinger.
+- The counter of the embedding requests keeps its counts while its database is busy. Before, it stopped for five minutes and lost them.
+
 ## [1.52.1] - 2027-01-01
 
 **Summary:** Bug fixes and hardening: critical alerts also reach the mailbox and a private Slack, Hostinger tells when the hub is dead, a protected project is built in a closed copy, and a build starts only after a plain yes to exactly its checks.

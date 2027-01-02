@@ -310,3 +310,26 @@ spec:
           annotations:
             summary: "Hub component inventory is absent or stale"
             description: "Hermes inventory_last_attempt and inventory_last_result record collection outcome; outcome ok means collection ran and exited 0, not that Pushgateway delivery succeeded. Check the Pushgateway tunnel or run make component-inventory-push."
+    - name: argocd-cve.alerts
+      rules:
+        - alert: ArgoCDUpgradeRemovesCVEs
+          expr: max(k3dm_argocd_cve_removed_by_upgrade) > 0
+          for: 15m
+          labels: {severity: warning, group: argocd-cve, cluster: hub}
+          annotations:
+            summary: "A newer Argo CD version removes serious CVEs"
+            description: '{{ with query "max by (current,newest,chart) (k3dm_argocd_cve_removed_by_upgrade)" }}Argo CD {{ . | first | label "newest" }} (chart {{ . | first | label "chart" }}) removes {{ . | first | value }} of {{ with query "sum(k3dm_argocd_cve_open)" }}{{ . | first | value }}{{ end }} HIGH and CRITICAL CVEs of {{ . | first | label "current" }}. The upgrade of the hub is done by hand.{{ end }}'
+        - alert: ArgoCDCVEScanStale
+          expr: time() - max(k3dm_argocd_cve_scan_last_success_timestamp_seconds) > 129600
+          for: 30m
+          labels: {severity: warning, group: argocd-cve, cluster: hub}
+          annotations:
+            summary: "Argo CD CVE scan has not succeeded for 36 hours"
+            description: "The Argo CD CVE scan has not successfully reported to Prometheus for more than 36 hours; check the CronJob and Pushgateway."
+        - alert: ArgoCDCVEScanNeverRan
+          expr: absent(k3dm_argocd_cve_scan_last_success_timestamp_seconds)
+          for: 48h
+          labels: {severity: warning, group: argocd-cve, cluster: hub}
+          annotations:
+            summary: "Argo CD CVE scan has never succeeded"
+            description: "No successful Argo CD CVE scan metric exists on the hub."

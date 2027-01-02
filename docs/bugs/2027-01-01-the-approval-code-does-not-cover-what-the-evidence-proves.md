@@ -6,7 +6,8 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2027-01-01
-**Prior art:** none (exact names `*approval*` in `docs/bugs/`; similarity search had no credential)
+**Triage:** security track, after v1.52.1 — operator, 2027-01-01 ("yes" to "Do you agree to release v1.52.1 with this known gap, and to repair it afterwards on the security track?")
+**Prior art:** `docs/bugs/2026-12-29-spec-gate-accepts-an-approval-nobody-gave.md` — read, the plan of this gate; it says "a code of exactly these checks" and does not name the parts that are left out. Similarity search not run
 **Found by:** Copilot, PR #180 (two comments, one cause)
 
 ## What
@@ -19,4 +20,4 @@ Covered, and a change asks again: each sentence that the operator approves, each
 
 ## Direction
 
-Cover all fields of an evidence item and `interface`; show them in the saved text and in "what changed". Decide whether the text outside Acceptance is covered too: then each corrected word asks again. Codes change, so an approval that has not started yet is asked again. The files are in the fixed gate core: the operator approves the change, and the security lead reads it.
+Cover all fields of an evidence item and `interface`; show them in the saved text and in "what changed". Proposed with the security lead, for the operator's yes in the plan: cover the whole Acceptance block and Files, not the explaining text, so that a corrected word does not ask again. Codes change, so an approval that has not started yet is asked again. The files are in the fixed gate core: the operator approves the change, and the security lead reads it.

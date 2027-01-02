@@ -15,9 +15,21 @@ setup() {
   run yq -r '.route.group_wait + " " + .route.group_interval + " " + .route.repeat_interval' "${TEMPLATE}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "5m 2h 24h" ]
+  run yq -r '.route.routes[] | select(.receiver == "sms-critical") | .group_interval' "${TEMPLATE}"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "5m" ]
   run yq -r '.route.routes[] | select(.receiver == "sms-critical") | has("group_wait")' "${TEMPLATE}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "false" ]
+  run yq -r '.route.routes[] | select(.receiver == "sms-critical") | has("repeat_interval")' "${TEMPLATE}"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "false" ]
+  run yq -r '.route.routes[] | select(.receiver == "platform-warning" and (.matchers | length) == 2) | has("group_interval")' "${TEMPLATE}"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "false" ]
+  run yq -r '.route.routes[] | select(.matchers[0] == "severity = warning") | .group_wait + " " + .group_interval + " " + .repeat_interval' "${TEMPLATE}"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "10m 6h 72h" ]
 }
 
 @test "critical and urgent receivers keep SMS, add resolved mail and leave two optional Slack placeholders" {

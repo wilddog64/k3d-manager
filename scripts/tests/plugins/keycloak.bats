@@ -6,6 +6,68 @@ setup() {
   source "${BATS_TEST_DIRNAME}/../../plugins/keycloak.sh"
 }
 
+@test "deploy_keycloak preserves metadata on an existing identity namespace" {
+  local state_file="${BATS_TEST_TMPDIR}/identity-state"
+  printf '%s\n' 'argocd.argoproj.io/tracking-id=identity:apps/Namespace:identity' 'example.org/keep=yes' > "${state_file}"
+  run env STATE_FILE="${state_file}" bash -c '
+    _info() { :; }
+    _err() { :; }
+    source scripts/plugins/keycloak.sh
+    _kubectl() {
+      printf "%s\n" "$*" >> "${STATE_FILE}.calls"
+      case "$1 $2" in
+        "get namespace") printf "namespace/identity\n" ;;
+        "create namespace") printf "created\n" ;;
+        "apply -f") cat >/dev/null; : > "${STATE_FILE}" ;;
+      esac
+    }
+    _helm() { exit 73; }
+    deploy_keycloak
+  '
+  [ "$status" -eq 73 ]
+  grep -q '^argocd.argoproj.io/tracking-id=identity:apps/Namespace:identity$' "${state_file}" || false
+  grep -q '^example.org/keep=yes$' "${state_file}" || false
+  [ "$(grep -c '^apply ' "${state_file}.calls" || true)" -eq 0 ] || false
+}
+
+@test "deploy_keycloak creates a missing identity namespace once" {
+  local state_file="${BATS_TEST_TMPDIR}/identity-created"
+  : > "${state_file}.calls"
+  run env STATE_FILE="${state_file}" bash -c '
+    _info() { :; }
+    _err() { :; }
+    source scripts/plugins/keycloak.sh
+    _kubectl() {
+      printf "%s\n" "$*" >> "${STATE_FILE}.calls"
+      case "$1 $2" in
+        "get namespace") return 0 ;;
+        "create namespace") : > "${STATE_FILE}" ;;
+      esac
+    }
+    _helm() { exit 73; }
+    deploy_keycloak
+  '
+  [ "$status" -eq 73 ]
+  [ "$(grep -c '^create namespace identity$' "${state_file}.calls")" -eq 1 ] || false
+}
+
+@test "deploy_keycloak stops when the identity namespace cannot be looked up" {
+  local state_file="${BATS_TEST_TMPDIR}/identity-lookup"
+  run env STATE_FILE="${state_file}" bash -c '
+    _info() { :; }
+    _err() { :; }
+    source scripts/plugins/keycloak.sh
+    _kubectl() {
+      printf "%s\n" "$*" >> "${STATE_FILE}.calls"
+      return 1
+    }
+    _helm() { exit 73; }
+    deploy_keycloak
+  '
+  [ "$status" -eq 1 ]
+  [ "$(grep -c "" "${state_file}.calls")" -eq 1 ]
+}
+
 @test "deploy_keycloak --help shows usage" {
   run deploy_keycloak --help
   [ "$status" -eq 0 ]

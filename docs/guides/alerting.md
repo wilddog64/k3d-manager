@@ -1,5 +1,13 @@
 # Alerting Guide
 
+The Argo CD CVE scan publishes the running version's HIGH and CRITICAL counts and
+compares them with the newest chart. ArgoCDUpgradeRemovesCVEs emails when the
+newest version removes at least one serious CVE; upgrade the hub by hand, then
+confirm the alert resolves. ArgoCDCVEScanStale means no successful scan report
+arrived for 36 hours. ArgoCDCVEScanNeverRan means no successful scan has ever
+reported in 48 hours. A failed scan is reported by the existing KubeJobFailed
+alert; check the argocd-cve-scan Job logs and Pushgateway.
+
 Alertmanager uses a default-deny route tree. The root route sends unmatched alerts to
 `null`, so a new PrometheusRule is not delivered until it is `severity: critical`,
 `severity: warning` (the catch-all warning route to `platform-warning`) or added to an explicit

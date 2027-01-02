@@ -56,7 +56,7 @@ worker() {
       fi
       command=(scripts/tests/tripwire.sh "${pytest_cmd[@]}" "$file")
       case "$file" in
-        scripts/tests/bin/test_dispatch_metrics.py|scripts/tests/bin/test_dashboard_queries.py|scripts/tests/bin/test_orbstack_metrics.py|scripts/tests/observability/test_cve_fix_available_alert.py)
+        scripts/tests/bin/test_dispatch_metrics.py|scripts/tests/bin/test_dashboard_queries.py|scripts/tests/bin/test_orbstack_metrics.py|scripts/tests/bin/test_argocd_cve_alerts.py|scripts/tests/observability/test_cve_fix_available_alert.py)
           if ! command -v promtool >/dev/null 2>&1; then
             run_limited scripts/tests/tripwire.sh "${pytest_cmd[@]}" --collect-only -q -m external "$file" > "$work/collect.$index" 2>&1 || rc=$?
             if (( rc != 0 && rc != 5 )); then

@@ -2251,17 +2251,9 @@ function deploy_argocd_platform_ops() {
       cat <<'HELP'
 Usage: deploy_argocd_platform_ops
 
-Deploy the platform-ops namespace, RBAC, CVE scan CronJob, and notification Secret
-for the ArgoCD CVE upgrade pipeline. CronJob runs on this Hub cluster (k3d) and
-patches cluster secrets directly — no webhook dependency.
-
-All credentials are optional — missing vars disable that channel gracefully.
-
-Required env vars (all optional — missing = channel disabled):
-  SENDGRID_API_KEY        SendGrid v3 API key
-  PAGERDUTY_ROUTING_KEY   PagerDuty Events API v2 routing key
-  NOTIFICATION_EMAIL      Recipient email address
-  NOTIFICATION_FROM       Sender address (default: argocd-cve@k3d-manager)
+Deploy the platform-ops namespace, RBAC, CVE scan CronJob, and notification Secret.
+The Argo CD scan reports to Prometheus; the mail and PagerDuty keys belong to the
+application scan. The CronJob patches cluster secrets directly — no webhook dependency.
 
 After deploying, optionally create the OCI kubeconfig Secret to enable OCI upgrades:
   kubectl create secret generic oci-kubeconfig \

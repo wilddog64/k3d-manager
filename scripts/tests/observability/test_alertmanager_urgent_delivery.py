@@ -35,7 +35,19 @@ def test_urgent_route_has_fast_timing_without_changing_existing_routes() -> None
         "24h",
     )
     sms = next(route for route in routes if route["receiver"] == "sms-critical")
-    assert not any(key in sms for key in ("group_wait", "group_interval", "repeat_interval"))
+    # agent-audit: allow assert-removed the critical route now has its own group_interval; the two other times stay forbidden
+    assert sms["matchers"] == ["severity = critical"]
+    assert sms["group_interval"] == "5m"
+    assert not any(key in sms for key in ("group_wait", "repeat_interval"))
+    acg = next(
+        route for route in routes
+        if route["receiver"] == "platform-warning" and 'cluster =~ "acg|ubuntu-k3s"' in route["matchers"]
+    )
+    warning = next(route for route in routes if route["matchers"] == ["severity = warning"])
+    jobs = next(route for route in routes if route["matchers"][0].startswith('alertname =~ "KubeJobFailed|'))
+    assert (jobs["group_wait"], jobs["group_interval"], jobs["repeat_interval"]) == ("5m", "2h", "24h")
+    assert not any(key in acg for key in ("group_wait", "group_interval", "repeat_interval"))
+    assert (warning["group_wait"], warning["group_interval"], warning["repeat_interval"]) == ("10m", "6h", "72h")
     assert routes.index(urgent) == routes.index(next(route for route in routes if route["receiver"] == "null")) + 1
 
 
