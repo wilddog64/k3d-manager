@@ -69,7 +69,7 @@ minutes. The e-mail comes after about 20 minutes, the text message after about 3
 - A mail account that refuses mail is noticed at the next message that Alertmanager tries to send, not
   before. After a refusal the sign "alerts work" stops until a later message gets through. If nothing
   has to be sent for a long time, `HubAlertsNotDelivered` stays although the account works again.
-- After a first report, a second one of the same kind can come late: up to 2 hours for the text
-  message and up to 6 hours for the e-mail (`group_interval`).
+- After a first report, a second critical alert of the same kind can come after up to 5 minutes;
+  a warning can come after up to 6 hours (`group_interval`).
 - The Hostinger Pushgateway is a ClusterIP service. Its hub port-forward must remain bound to
   `127.0.0.1`; do not expose the receiver outside the cluster and hub.
