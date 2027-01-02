@@ -6,7 +6,9 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
-**Waiting on:** operator decision — since 2027-01-02
+**Intent approval words:** "yes" to "Do you approve the check EC-E1, so that Luna can build the repair of the embedding counter?"; the question showed the code of the check
+**Intent approved:** operator, 2027-01-02
+**Waiting on:** fix running — since 2027-01-02
 **Branch:** `k3d-manager-v1.52.2`
 **Prior art:** `docs/bugs/2026-12-29-embed-usage-test-fails-the-day-after-its-fixed-date.md` — read, same test, other cause; exact-slug search of `docs/bugs/` and `docs/issues/`; similarity search not run
 

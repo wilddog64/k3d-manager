@@ -203,3 +203,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-02 Plans written for the last two bugs of v1.52.2 (late end of a critical alert, embedding counter); both wait for the operator's approval of their checks. raptor version names: first landing refused by a red test whose output was lost; the same tests passed in a second run (523), landing repeated.
 - 2027-01-02 raptor version names LANDED on raptor `v0.0.8` (`5a560c3`, 523 tests). Two red landings came from the temporary folder below the home folder, not from the code. Open: live check VN-E2 with `raptor-v0.0.9`.
 - 2027-01-02 Late end of a critical alert: CE-E1 and CE-E2 approved by the operator, Luna builds (`critical-alert-end-sooner`).
+- 2027-01-02 Embedding counter: EC-E1 approved by the operator, Luna builds (`embedding-counter-busy`).
