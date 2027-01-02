@@ -208,3 +208,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-02 Late end of a critical alert LANDED (`a5bd6499`), CE-E1 passed. Open: `make alertmanager-config` on the hub and for Hostinger by the operator, then CE-E2.
 - 2027-01-02 Embedding counter LANDED and VERIFIED (`d5814c55`, `0310c2ef`), EC-E1 passed; one extra test file approved by the operator. All four bugs of v1.52.2 are in the code. Next: CI, hub deploy, alert settings on both clusters, AC-E2 and CE-E2 (operator), then the release PR.
 - 2027-01-02 Hub at `3da84f53` (operator), alert settings on hub and Hostinger. CE-E2 passed: LIVE-VERIFIED. AC-E2: scan ended well, its numbers equal a scan by hand (26 HIGH, 1 CRITICAL, 12 removed by v3.6.7), alert active; waits for the mail. Captured: nightly test run has too few open files for one test (P3).
+- 2027-01-02 AC-E2 passed: Argo CD CVE scan LIVE-VERIFIED. All four bugs of v1.52.2 are proven. Next: release PR.
