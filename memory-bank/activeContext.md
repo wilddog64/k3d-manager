@@ -14,7 +14,7 @@
    - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, two open questions; step 1 is done: `main` requires nine checks since 2027-01-01 (a renamed CI job must be renamed there too, else every PR waits). Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
    - Text messages: the gateway is unreliable. A better way to the phone is a choice of the operator.
    owner: Claude.
-   - raptor v0.0.8, version names `PROJECT-vX.Y.Z`: built, all tests green, 18 of 18 planted mistakes caught; not landed, the security lead reads the diff first (letter of 2027-01-01). security-checks v0.3.1: raptor says ready, the operator presses Promote.
+   - raptor v0.0.8, version names `PROJECT-vX.Y.Z`: built, all tests green, 18 of 18 planted mistakes caught; not landed, the security lead reads the diff first (letter of 2027-01-01). security-checks v0.3.1: promoted by the operator 2027-01-01 (main and tag at `2e53f55`, same content as the tested `f9963c5`); live checks PB-E2 and PB-E3 still open.
    - t-rex manual (English and Chinese) is pushed in `ai-tutorial`, branch `t-rex-manual`; it builds on `lib-foundation-manual`. The operator merges both.
 2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.
 3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
