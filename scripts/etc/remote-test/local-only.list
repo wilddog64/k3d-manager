@@ -1,6 +1,7 @@
 # Test files that do not pass in the sealed container (capture C4, 2026-12-24). They always run on the M4.
 # Reasons: no git history in the package, no promtool, no bats or ssh-keygen, or macOS itself.
 scripts/tests/bin/test_agent_activity_bar_names.py
+scripts/tests/bin/test_argocd_cve_alerts.py
 scripts/tests/bin/test_ask_docs.py
 scripts/tests/bin/test_bug_count.py
 scripts/tests/bin/test_chat_questions.py
