@@ -987,6 +987,17 @@ Bug carried here (triage 2026-10-15): [`vectordb-corpus-axis-fractional-ticks`](
 
 PR lifecycle history moved to v1.54.0 on 2026-10-29 (over the five-plan cap).
 
+### Patch release — v1.52.1
+
+Bug-fix only (operator, 2026-12-29: "sounds good. let's get v1.52.1 started"). Branch `k3d-manager-v1.52.1`, comes before v1.53.0. Eight P2 bugs:
+
+- Specified 2026-12-29: [webhook called down although it answers](bugs/2026-12-21-webhook-down-five-hours-overnight.md); [vCluster plugin works on the active cluster](bugs/2026-12-23-vcluster-host-context-is-checked-but-not-used.md); [OrbStack alert text and roadmap test](plans/v1.52.1-orbstack-text-and-roadmap-test.md) (two bugs)
+- To specify: [board line and waiter after /clear](bugs/2026-12-25-board-line-and-waiter-are-gone-after-clear.md); [nothing outside notices a dead hub](bugs/2026-12-10-hub-no-off-host-liveness-or-power-alert.md); [Tailscale policy file](bugs/2026-12-15-tailscale-policy-file-missing-live-tag-kgi-rules.md) (security track); [platform-ops applies not every rotator](bugs/2026-12-29-platform-ops-does-not-apply-every-rotator.md) (security track, operator decision)
+
+### Patch release — v1.52.2
+
+Bug-fix only, after v1.52.1. Four bugs (operator, 2027-01-01: "ok"). First item (operator, 2026-12-31: "then we can leave for the next bug fix"): [shop services lose the mesh after a server restart](bugs/2026-12-31-shop-services-lose-the-mesh-after-a-server-restart.md). Then: [the CVE scan of Argo CD cannot send its alerts](bugs/2026-12-27-argocd-cve-scan-alerts-need-curl-missing-in-image.md); [the end of a critical alert is told up to two hours late](bugs/2027-01-01-the-end-of-a-critical-alert-is-told-up-to-two-hours-late.md); [the embedding counter stops after one busy database](bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md).
+
 ### Candidate milestone — v1.53.0
 
 **Plans v1.53.0 (5 of 5):** [`v1.53.0-slack-commands-and-messages-through-one-interface`](plans/v1.53.0-slack-commands-and-messages-through-one-interface.md); [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md); [`v1.53.0-model-quota-planning-four-pools`](plans/v1.53.0-model-quota-planning-four-pools.md)

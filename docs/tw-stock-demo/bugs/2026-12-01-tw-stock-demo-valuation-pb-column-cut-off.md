@@ -1,12 +1,11 @@
 # tw-stock-demo: Valuation table cuts off the P/B column at normal browser widths
 
-**Status:** OPEN — captured 2026-12-01
+**Status:** LANDED — tw-stock-demo v0.0.17 `bd631a0`. Closed 2026-12-30: repaired with the phone-width bug, which is LIVE-VERIFIED
 **Priority:** P3 (proposed; cosmetic, the value is reachable by scrolling or widening the browser)
 **Classified:** P3 by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** pre-existing (panel 3 `gridPos.w: 8` since v0.0.4; v0.0.7 shortened the headers but kept the width)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
 **Folded into:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-tables-cut-off-at-phone-width.md` (same root cause, all three tables; fix spec v0.0.17), 2026-12-04
 **Prior art:** not run — Pass 1 exact slug: no match; Pass 2 `make find-similar-docs` unavailable (login keychain locked in the Claude session, no embeddings credential)
 

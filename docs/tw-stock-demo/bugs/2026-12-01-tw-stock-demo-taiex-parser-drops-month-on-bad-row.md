@@ -1,12 +1,11 @@
 # tw-stock-demo: one malformed TWSE row (or `data: null`) drops a whole month of TAIEX bars
 
-**Status:** OPEN — captured, triaged
+**Status:** LANDED — tw-stock-demo v0.0.9 `6195957`. Closed 2026-12-30: a row that cannot be read is skipped, the month stays
 **Priority:** P3 (proposed; never seen from TWSE, fails safe)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-01 — higher than proposed; P2 stands until the operator decides ("drops an entire month … but self-heals on the next daily refetch")
 **Introduced by:** tw-stock-demo v0.0.8 (`17e9243`, `parse_taiex_hist` / `parse_fmtqik`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Fable reviewed the spec; Neon found this in the PR #9 review)
-**Waiting on:** dispatch — since 2026-12-01
 **Prior art:** none above threshold (Pass 1 exact slug: no match; Pass 2 `make find-similar-docs` unavailable: vector store context `k3d-k3d-cluster` missing on m4)
 **Triage:** fix in tw-stock-demo v0.0.9 (operator, 2026-12-01: "so we do (b) and fix P3 at v0.0.9?")
 **Branch:** tw-stock-demo `v0.0.9` (cut from the v0.0.8 merge)

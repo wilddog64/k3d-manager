@@ -384,7 +384,7 @@ def test_bug_belongs_to_repo(world_factory):
         ("2026-12-01-generic.md", "**Repo:** t-rex\n**Status:** OPEN\n**Priority:** P1\n", {"t-rex"}),
         ("2026-12-01-two.md", "**Repos:** demo, t-rex\n**Status:** OPEN\n**Priority:** P1\n", {"demo", "t-rex"}),
         ("2026-12-01-generic.md", "**Reported by:** t-rex\n**Status:** OPEN\n**Priority:** P1\n", {"k3d-manager"}),
-        ("2026-12-01-tw-stock-bug.md", "**Status:** OPEN\n**Priority:** P1\n", {"tw-stock-demo"}),
+        ("2026-12-01-tw-stock-bug.md", "**Status:** OPEN\n**Priority:** P1\n", {"ai-stock"}),
         ("2026-12-01-tw-stocks-bug.md", "**Status:** OPEN\n**Priority:** P1\n", {"k3d-manager"}),
         ("2026-12-01-k3dm-trex-source-bug.md", "**Status:** OPEN\n**Priority:** P1\n", {"k3d-manager"}),
         ("2026-12-01-demo-p2.md", "**Project:** demo\n**Status:** OPEN\n**Priority:** P2 (was P1)\n", set()),
@@ -395,7 +395,7 @@ def test_bug_belongs_to_repo(world_factory):
         ("2026-10-31-demo-old.md", "**Project:** demo\n", set()),
         ("2026-11-01-demo-new.md", "**Project:** demo\n", {"demo"}),
     ]
-    names = ("k3d-manager", "tw-stock-demo", "t-rex", "demo")
+    names = ("k3d-manager", "ai-stock", "t-rex", "demo")
     for filename, content, failing in cases:
         w = world_factory(names=names)
         bugs = w["root"] / "docs/bugs"

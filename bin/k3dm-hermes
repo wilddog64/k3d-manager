@@ -181,6 +181,18 @@ def _http_json(url, headers, timeout=None):
         return json.loads(response.read())
 
 
+def _webhook_answers(host, timeout=5):
+    """Return whether the unauthenticated webhook root returned any HTTP answer."""
+    request = urllib.request.Request(f"http://{host}/", method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout):
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
+
+
 def _slack_api(method, token, fields):
     headers = {"User-Agent": HERMES_USER_AGENT,
                "Content-Type": "application/x-www-form-urlencoded"}
@@ -374,6 +386,11 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
     ])
     if status_runner is not None:
         records.append(status_checks(status_runner, state))
+    sensor_status = {item.get("sensor"): item.get("status") for item in records}
+    if sensor_status.get("eso") == "unknown" and sensor_status.get("data_layer") == "unknown":
+        answers = _webhook_answers(webhook_host)
+        records = [dict(item, data={**(item.get("data") or {}), "webhook_answers": answers})
+                   if item.get("sensor") in ("eso", "data_layer") else item for item in records]
     if not withdraw_on_resolve:
         return records, None
     correlator = Correlator(

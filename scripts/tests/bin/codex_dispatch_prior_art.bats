@@ -25,7 +25,7 @@ STUB
   [ -x "$K3DM_DISPATCH_PRIOR_ART_BIN" ]
 }
 
-dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
+dispatch() { approve_start "$@" || return 1; (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
 refresh_spec() { git -C "$FIXTURE" add docs/plans/v9.9.9-demo.md; git -C "$FIXTURE" commit -m 'update test spec' >/dev/null; git -C "$FIXTURE" push >/dev/null 2>&1; }
 
 event() { jq -c "select(.event==\"prior_art\" and .slug==\"$1\")" "$K3DM_WORKTREE_ROOT/ledger.jsonl" | tail -1; }
@@ -35,7 +35,7 @@ await_worker() { for _ in {1..50}; do [ -f "$STUB_ARGV" ] && return 0; sleep 0.1
   cat >"$FIXTURE/docs/plans/v9.9.9-demo.md" <<'EOF'
 # Demo
 
-**Intent approved:** test, 2026-12-06
+**Intent approved:** operator, 2026-12-06
 
 ## Problem
 fixture problem text
@@ -104,7 +104,7 @@ EOF
 @test "prior art: query uses problem text then title fallback" {
   cat >"$FIXTURE/docs/plans/v9.9.9-demo.md" <<'EOF'
 # Demo title
-**Intent approved:** test, 2026-12-06
+**Intent approved:** operator, 2026-12-06
 ## Problem
 first paragraph
 

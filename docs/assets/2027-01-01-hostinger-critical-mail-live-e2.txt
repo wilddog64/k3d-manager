@@ -1,0 +1,14 @@
+HC-E2, live, 2027-01-01, run hostinger-critical-mail-e2-20270101
+Checkout k3d-manager-v1.52.1 (b387942f); the operator ran: make alertmanager-config CONTEXT=ubuntu-hostinger
+Alertmanager on Hostinger (cluster ubuntu-hostinger), read through the Kubernetes API:
+  before the reload   receiver sms-critical: 1 mail target, slack 0
+  after the reload    receiver sms-critical: 2 mail targets, slack 0; last reload successful 1
+Test alert TestHostingerCritical, severity critical, label try=2
+  before sending: the other end was compared with Hostinger (cluster id, uptime, whole config equal; no slack in it)
+  Hostinger has it: active, receiver sms-critical
+  alertmanager_notifications_total{integration="email"}  5 -> 7
+  alertmanager_notifications_total{integration="slack"}  0 -> 0
+  the mail with try=2 was in the operator's mailbox 5 minutes after the alert; the second mail went to the text message gateway
+Not valid as proof: a first try reached the Alertmanager of the hub, because the port 19093 on the hub already belongs to
+  com.k3d-manager.alertmanager-port-forward. Its mail looked the same; only the counters showed the mistake.
+Not shown: that the text message arrived on the phone.

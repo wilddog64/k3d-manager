@@ -252,7 +252,7 @@ assert "sync" not in values
 PY
   run vcluster_create demo
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${SCRIPT_DIR}/etc/vcluster/values.yaml" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${SCRIPT_DIR}/etc/vcluster/values.yaml --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -358,7 +358,7 @@ throwaway-vc 1/1 1/1 false running'
 @test "vcluster_create: uses foundation-managed CLI path" {
   run vcluster_create demo
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${SCRIPT_DIR}/etc/vcluster/values.yaml" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${SCRIPT_DIR}/etc/vcluster/values.yaml --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -367,6 +367,155 @@ throwaway-vc 1/1 1/1 false running'
   foundation_ensure_vcluster_cli() { printf '%s\n' "$managed_path"; }
   _vcluster_check_prerequisites
   [ "$_VCLUSTER_BIN" = "$managed_path" ]
+  [ "$_VCLUSTER_HOST_CONTEXT" = "$VCLUSTER_HOST_CONTEXT" ]
+}
+
+@test "vcluster CLI keeps a checked host context as one argument" {
+  local context_log="${BATS_TEST_TMPDIR}/context-args.log"
+  VCLUSTER_HOST_CONTEXT='right cluster; safe'
+  _run_command() { printf '<%s>\n' "$@" >"$context_log"; }
+  _vcluster_cli list -n vclusters
+  grep -Fxq '<--context>' "$context_log"
+  grep -Fxq '<right cluster; safe>' "$context_log"
+}
+
+@test "without an override, commands keep the context captured at prerequisite check" {
+  local current_context="captured-context" call_log="${BATS_TEST_TMPDIR}/captured-context.log"
+  unset VCLUSTER_HOST_CONTEXT
+  _kubectl() {
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --no-exit|--quiet) shift ;;
+        --) shift; break ;;
+        *) break ;;
+      esac
+    done
+    if [[ "$*" == 'config current-context' ]]; then
+      printf '%s\n' "$current_context"
+      return 0
+    fi
+    return 0
+  }
+  _run_command() {
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --) shift; break ;;
+        --*) shift ;;
+        *) break ;;
+      esac
+    done
+    printf '%s\n' "$*" >"$call_log"
+  }
+  _vcluster_check_prerequisites
+  current_context="changed-context"
+  _vcluster_cli list -n vclusters
+  [[ "$(cat "$call_log")" == *'--context captured-context' ]]
+}
+
+@test "lifecycle, readiness, and connection calls pin the checked context" {
+  local call_log="${BATS_TEST_TMPDIR}/host-context-calls.log"
+  _run_command() {
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --no-exit|--quiet) shift ;;
+        --) shift; break ;;
+        *) break ;;
+      esac
+    done
+    printf 'run %s\n' "$*" >>"$call_log"
+    case "${1:-}" in
+      helm) return 0 ;;
+      *) "$@" ;;
+    esac
+  }
+  _kubectl() {
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --no-exit|--quiet) shift ;;
+        --) shift; break ;;
+        *) break ;;
+      esac
+    done
+    printf 'kubectl %s\n' "$*" >>"$call_log"
+    case "$*" in
+      *'get pod '*) printf 'demo-0 1/1 Running\n' ;;
+    esac
+    return 0
+  }
+  _write_sensitive_file() { :; }
+  _vcluster_deregister_from_hub() { :; }
+  unset -f _vcluster_wait_ready
+  source "${BATS_TEST_DIRNAME}/../../plugins/vcluster.sh"
+  _seed_orphan_listing orphan
+  run vcluster_create demo
+  [ "$status" -eq 0 ]
+  grep -Fq 'list -n vclusters --output json --context ubuntu-hostinger' "$call_log"
+  grep -Fq 'delete orphan -n vclusters --wait --context ubuntu-hostinger' "$call_log"
+  grep -Fq 'create demo -n vclusters --chart-version 0.32.1 --connect=false' "$call_log"
+  grep -Fq 'get pod -l app=vcluster,release=demo --no-headers' "$call_log"
+  grep -Fq 'wait --for=condition=Ready --timeout=300s pod -l app=vcluster,release=demo' "$call_log"
+  grep -Fq 'connect demo -n vclusters --local-port 11443 --print --context ubuntu-hostinger' "$call_log"
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      "run ${VCLUSTER_STUB} "*) [[ "$line" == *" --context ubuntu-hostinger" ]] ;;
+      "kubectl "*) [[ "$line" == "kubectl --context ubuntu-hostinger "* ]] ;;
+    esac
+  done <"$call_log"
+}
+
+@test "destroy fallback helm uninstall uses the host context" {
+  _stub_run_command_executing
+  _vcluster_deregister_from_hub() { :; }
+  export VCLUSTER_LIST_OUTPUT=$'NAME   NAMESPACE\ndemo   vclusters'
+  export VCLUSTER_DELETE_FAILS=1
+  run vcluster_destroy demo
+  [ "$status" -eq 0 ]
+  grep -Fq 'helm -n vclusters uninstall demo --wait --kube-context ubuntu-hostinger' "$RUN_LOG"
+}
+
+_check_then_record_context() (
+  record_file="$1"
+  trap 'printf "[%s]" "$_VCLUSTER_HOST_CONTEXT" >"$record_file"' EXIT
+  _vcluster_check_prerequisites
+)
+
+@test "a failed context check clears the previously checked context" {
+  _vcluster_check_prerequisites
+  [ "$_VCLUSTER_HOST_CONTEXT" = "ubuntu-hostinger" ]
+  unset VCLUSTER_HOST_CONTEXT
+  _kubectl() { return 1; }
+  local kept="${BATS_TEST_TMPDIR}/kept-context"
+  run _check_then_record_context "$kept"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Host cluster context not available"* ]]
+  [ "$(cat "$kept")" = "[]" ]
+}
+
+@test "skip-check helpers fail before proxy removal or export side effects without a context" {
+  unset VCLUSTER_HOST_CONTEXT
+  _VCLUSTER_HOST_CONTEXT=""
+  _kubectl() { return 1; }
+  _vcluster_remove_proxy() { printf 'removed\n' >>"$RUN_LOG"; }
+  _write_sensitive_file() { printf 'written\n' >>"$RUN_LOG"; }
+  run _vcluster_refresh_connection demo
+  [ "$status" -ne 0 ]
+  [ ! -s "$RUN_LOG" ]
+  run _vcluster_export_kubeconfig demo
+  [ "$status" -ne 0 ]
+  [ ! -s "$RUN_LOG" ]
+  run _vcluster_reconcile_namespace demo
+  [ "$status" -ne 0 ]
+  [ ! -s "$RUN_LOG" ]
+}
+
+@test "destroy fails before lifecycle calls when no host context is available" {
+  unset VCLUSTER_HOST_CONTEXT
+  _kubectl() { return 1; }
+  run vcluster_destroy demo
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Host cluster context not available"* ]]
+  [ ! -s "$RUN_LOG" ]
 }
 
 @test "foundation contract failure stops before lifecycle work" {
@@ -392,7 +541,7 @@ throwaway-vc 1/1 1/1 false running'
   printf 'controlPlane:\n  service:\n    spec:\n      type: NodePort\n' > "$override_values"
   VCLUSTER_VALUES_FILE="$override_values" run vcluster_create demo
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${override_values}" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${override_values} --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -408,7 +557,7 @@ throwaway-vc 1/1 1/1 false running'
 @test "vcluster_create: dry-run prints plan without executing" {
   DRY_RUN=1 run vcluster_create preview
   [ "$status" -eq 0 ]
-  [[ "$output" == *"DRY_RUN: vcluster create preview"* ]]
+  [[ "$output" == *"DRY_RUN: vcluster create preview in namespace vclusters on host context ubuntu-hostinger"* ]]
   [[ "$output" == *"kubeconfig will be written"* ]]
   [ ! -s "$RUN_LOG" ]
 }
@@ -419,6 +568,7 @@ throwaway-vc 1/1 1/1 false running'
   printf 'current-context: vc-demo\n' > "$kubeconfig"
   DRY_RUN=1 run vcluster_destroy demo
   [ "$status" -eq 0 ]
+  [[ "$output" == *"DRY_RUN: vcluster delete demo in namespace vclusters on host context ubuntu-hostinger"* ]]
   [[ "$output" == *"kubeconfig ${kubeconfig} would be removed"* ]]
   [[ "$output" == *"deregister demo from hub ArgoCD (cluster-demo + demo-preflight-* appsets/apps)"* ]]
   [ ! -s "$RUN_LOG" ]
@@ -432,7 +582,7 @@ throwaway-vc 1/1 1/1 false running'
   local -a run_calls
   run_calls=()
   read_lines "$RUN_LOG" run_calls
-  [ "${run_calls[0]}" = "$VCLUSTER_STUB list -n vclusters" ]
+  [ "${run_calls[0]}" = "$VCLUSTER_STUB list -n vclusters --context ubuntu-hostinger" ]
 }
 
 # A stale kubeconfig is all that is left of a teardown that never ran, and six of them
@@ -468,7 +618,7 @@ throwaway-vc 1/1 1/1 false running'
 @test "vcluster_list: uses the contract-returned CLI path" {
   run vcluster_list
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB list -n vclusters" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB list -n vclusters --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -480,7 +630,7 @@ throwaway-vc 1/1 1/1 false running'
   _vcluster_deregister_from_hub() { :; }
   run vcluster_destroy demo
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB delete demo -n vclusters --wait" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB delete demo -n vclusters --wait --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -513,7 +663,7 @@ throwaway-vc 1/1 1/1 false running'
   _write_sensitive_file() { :; }
   run _vcluster_export_kubeconfig demo
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB connect demo -n vclusters --local-port 11443 --print" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB connect demo -n vclusters --local-port 11443 --print --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -521,7 +671,7 @@ throwaway-vc 1/1 1/1 false running'
   _write_sensitive_file() { :; }
   VCLUSTER_LOCAL_PORT=22443 run _vcluster_export_kubeconfig demo
   [ "$status" -eq 0 ]
-  run grep -F -- "--local-port 22443 --print" "$RUN_LOG"
+  run grep -F -- "--local-port 22443 --print --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -550,7 +700,7 @@ throwaway-vc 1/1 1/1 false running'
   [ "$status" -eq 0 ]
   run grep -F -- "docker rm -f vcluster_demo_vclusters_k3d-k3d-cluster_background_proxy" "$RUN_LOG"
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB connect demo -n vclusters --local-port 11443 --print" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB connect demo -n vclusters --local-port 11443 --print --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -625,7 +775,7 @@ _seed_orphan_listing() {
   _seed_orphan_listing e2e-1790154235-20
   run vcluster_create e2e-new-run
   [ "$status" -eq 0 ]
-  run grep -F -- "$VCLUSTER_STUB delete e2e-1790154235-20 -n vclusters --wait" "$RUN_LOG"
+  run grep -F -- "$VCLUSTER_STUB delete e2e-1790154235-20 -n vclusters --wait --context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }
 
@@ -684,6 +834,6 @@ _seed_orphan_listing() {
   export VCLUSTER_DELETE_FAILS=1
   run vcluster_create e2e-new-run
   [ "$status" -eq 0 ]
-  run grep -F -- "helm -n vclusters uninstall e2e-orphan --wait" "$RUN_LOG"
+  run grep -F -- "helm -n vclusters uninstall e2e-orphan --wait --kube-context ubuntu-hostinger" "$RUN_LOG"
   [ "$status" -eq 0 ]
 }

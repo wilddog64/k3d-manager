@@ -1,5 +1,6 @@
 # Loaded only during cutover, in this order. cloudflare-tunnel must stay last.
 vault-failover|scripts/k3d-manager vault_install_failover_watchdog|Hub Vault failover watcher
+hub-heartbeat|install-hub-heartbeat|Hub liveness and alert-delivery signal
 ssh-tunnel-vault|tunnel_start|Hostinger reverse Vault tunnel; needs HOSTINGER_HOST
 ssh-tunnel|tunnel_start|Hostinger k3s API tunnel; needs HOSTINGER_HOST
 cleanup|install-cleanup|Shared state cleanup

@@ -25,3 +25,8 @@ config:
         preferred_ip_protocol: ip4
         headers:
           User-Agent: "k3dm-blackbox/1.0 (+https://github.com/wilddog64/k3d-manager)"
+    tcp_connect:
+      prober: tcp
+      timeout: 5s
+      tcp:
+        preferred_ip_protocol: ip4

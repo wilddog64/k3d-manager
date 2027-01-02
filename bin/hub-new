@@ -91,7 +91,7 @@ prepare_singletons() {
   while IFS='|' read -r label installer _note; do
     [[ -n "$label" && "$label" != \#* ]] || continue
     case "$installer" in
-      install-cleanup|install-node-health-watch|install-sandbox-reaper|install-cloud-bridge|install-prometheus-credential-rotator|install-test-metrics) K3DM_AGENT_LOAD=0 make "$installer" || return 1 ;;
+      install-cleanup|install-hub-heartbeat|install-node-health-watch|install-sandbox-reaper|install-cloud-bridge|install-prometheus-credential-rotator|install-test-metrics) K3DM_AGENT_LOAD=0 make "$installer" || return 1 ;;
       bin/k3dm-webhook-setup|bin/k3dm-hermes-setup) K3DM_AGENT_LOAD=0 "${REPO_ROOT}/${installer}" || return 1 ;;
       tunnel_start)
         if (( ! tunnel_done )); then

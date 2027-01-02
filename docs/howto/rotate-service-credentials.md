@@ -43,9 +43,11 @@ the reset so a later failure can restore the old Keycloak password.
 
 ### How the rotators reach the hub
 
-`make platform-ops` reapplies the ArgoCD, Grafana and (unless `LDAP_ROTATOR_ENABLED=0`) LDAP rotators
-and prints `[argocd] <name> rotator: applied`, `skipped` (namespace absent or disabled) or `failed` for
-each. Run it on every release after `make appsets-reapply`; a rotator change is not live until then.
+`make platform-ops` reapplies the ArgoCD, Grafana, Keycloak and (unless `LDAP_ROTATOR_ENABLED=0`) LDAP rotators
+and prints `[argocd] <name> rotator: applied`, `skipped` (namespace absent, disabled, or the Keycloak
+rotator is not installed) or `failed` for each. Keycloak is updated only where its rotator is already
+installed; its first installation comes from the Keycloak deploy because the first rotation changes
+the admin password. Run it on every release after `make appsets-reapply`; a rotator change is not live until then.
 
 ## Trigger a rotation on demand
 

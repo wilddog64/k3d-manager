@@ -47,7 +47,7 @@ setup() {
   [ "${status}" -eq 0 ]
   [ "${output}" = "null" ]
 
-  run yq -r '.route.routes[2].receiver' "${tmpl}"
+  run yq -r '.route.routes[3].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical" ]
 }
@@ -55,20 +55,20 @@ setup() {
 @test "Alertmanager sends ACG sandbox criticals to email, not SMS" {
   local tmpl="${ETC_DIR}/prometheus/alertmanager.yaml.tmpl"
 
-  run yq -r '.route.routes[1].receiver' "${tmpl}"
+  run yq -r '.route.routes[2].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "platform-warning" ]
 
-  run yq -r '.route.routes[1].matchers[]' "${tmpl}"
+  run yq -r '.route.routes[2].matchers[]' "${tmpl}"
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"severity = critical"* ]]
   [[ "${output}" == *'cluster =~ "acg|ubuntu-k3s"'* ]]
 
-  run yq -r '.route.routes[2].matchers[0]' "${tmpl}"
+  run yq -r '.route.routes[3].matchers[0]' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "severity = critical" ]
 
-  run yq -r '.route.routes[2].receiver' "${tmpl}"
+  run yq -r '.route.routes[3].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical" ]
 }
@@ -95,6 +95,14 @@ setup() {
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical" ]
 
+  run amtool config routes test --config.file="${rendered}" delivery=urgent severity=critical cluster=hub
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "urgent" ]
+
+  run amtool config routes test --config.file="${rendered}" delivery=urgent severity=critical cluster=acg
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "urgent" ]
+
   run amtool config routes test --config.file="${rendered}" alertname=TrivyCriticalVulnerabilityDetected severity=critical cluster=hub
   [ "${status}" -eq 0 ]
   [ "${output}" = "null" ]
@@ -116,11 +124,11 @@ setup() {
 @test "Alertmanager routes KubeJobFailed to platform-warning" {
   local tmpl="${ETC_DIR}/prometheus/alertmanager.yaml.tmpl"
 
-  run yq -r '.route.routes[3].matchers[0]' "${tmpl}"
+  run yq -r '.route.routes[4].matchers[0]' "${tmpl}"
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"KubeJobFailed"* ]]
 
-  run yq -r '.route.routes[3].receiver' "${tmpl}"
+  run yq -r '.route.routes[4].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "platform-warning" ]
 }
@@ -141,7 +149,7 @@ setup() {
 @test "Alertmanager keeps the critical route before platform-warning" {
   local tmpl="${ETC_DIR}/prometheus/alertmanager.yaml.tmpl"
 
-  run yq -r '.route.routes[2].receiver + " " + .route.routes[3].receiver' "${tmpl}"
+  run yq -r '.route.routes[3].receiver + " " + .route.routes[4].receiver' "${tmpl}"
   [ "${status}" -eq 0 ]
   [ "${output}" = "sms-critical platform-warning" ]
 }
@@ -191,7 +199,7 @@ EOF
       _info() { :; }
       _warn() { :; }
       _kubectl() { kubectl "$@"; }
-      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="${1%/scripts/plugins/observability.sh}"
+      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts"
       source "${OBSERVABILITY_PLUGIN}"
       _observability_apply_alertmanager_config ctx-x
     ' _ "${BATS_TEST_DIRNAME}/../../.."
@@ -217,7 +225,7 @@ EOF
       _info() { :; }
       _warn() { :; }
       _kubectl() { kubectl "$@"; }
-      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="${1%/scripts/plugins/observability.sh}"
+      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts"
       source "${OBSERVABILITY_PLUGIN}"
       _observability_apply_alertmanager_config ctx-x && exit 1
       observability_alertmanager_config && exit 1
@@ -244,7 +252,7 @@ EOF
       _info() { :; }
       _warn() { :; }
       _kubectl() { kubectl "$@"; }
-      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="${1%/scripts/plugins/observability.sh}"
+      export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts"
       source "${OBSERVABILITY_PLUGIN}"
       declare -F _observability_apply_alertmanager_config >/dev/null || exit 1
       _observability_apply_alertmanager_config ctx-x >/dev/null
@@ -263,4 +271,151 @@ EOF
   run make -n -s -C "${BATS_TEST_DIRNAME}/../../.." alertmanager-config
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"observability_alertmanager_config"* ]]
+}
+
+@test "public Alertmanager config command accepts only hub and Hostinger contexts" {
+  run bash -c '
+    _info() { :; }
+    _warn() { :; }
+    _err() { printf "%s\\n" "$*" >&2; }
+    source "$1"
+    _observability_apply_alertmanager_config() { printf "APPLY:%s:%s\\n" "$1" "${2:-}"; }
+    observability_alertmanager_config
+    observability_alertmanager_config ""
+    observability_alertmanager_config k3d-k3d-cluster
+    observability_alertmanager_config ubuntu-hostinger || exit 30
+    if observability_alertmanager_config other; then exit 11; fi
+    if observability_alertmanager_config k3d-k3d-cluster extra; then exit 12; fi
+  ' _ "${OBSERVABILITY_PLUGIN}"
+  [ "${status}" -eq 0 ]
+  [ "$(grep -c '^APPLY:k3d-k3d-cluster:' <<<"${output}")" -eq 3 ]
+  [[ "${output}" == *"APPLY:ubuntu-hostinger: on Hostinger"* ]]
+  [[ "${output}" == *"must be k3d-k3d-cluster or ubuntu-hostinger"* ]]
+}
+
+@test "Hostinger Alertmanager config has email and SMS but never Slack; hub keeps Slack" {
+  local capture="${BATS_TEST_TMPDIR}/rendered.yaml" calls="${BATS_TEST_TMPDIR}/calls.log"
+  [ "${capture}" = "${BATS_TEST_TMPDIR}/rendered.yaml" ] || false
+  run bash -c '
+    _info() { :; }
+    _warn() { :; }
+    _err() { :; }
+    _kubectl() {
+      printf "kubectl:%s\\n" "$*" >> "$CALLS"
+      if [[ "$*" == *"get secret vault-root"* ]]; then printf dG9rZW4=; return; fi
+      if [[ "$*" == *"--from-file=alertmanager.yaml="* ]]; then
+        local _arg _file
+        for _arg in "$@"; do [[ "$_arg" == --from-file=alertmanager.yaml=* ]] && _file="${_arg##*=}"; done
+        cat "$_file" > "$CAPTURE"
+      fi
+      if [[ "$*" == *"apply"* ]]; then cat >/dev/null; fi
+    }
+    curl() {
+      printf "curl:%s\\n" "$*" >> "$CALLS"
+      if [[ "$*" == *alertmanager-slack* ]]; then
+        printf "%s" '\''{"data":{"data":{"url":"https://hooks.slack.com/services/T000/B000/secret"}}}'\''
+      else
+        printf "%s" '\''{"data":{"data":{"gmail_from":"operator@example.invalid","gmail_app_pw":"SENTINEL-PW","sms_gateway":"555@example.invalid"}}}'\''
+      fi
+    }
+    export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts" CAPTURE="$2" CALLS="$3"
+    source "$4"
+    observability_alertmanager_config ubuntu-hostinger || { cat "$CALLS" >&2; exit 30; }
+    [[ "$(grep -c "^kubectl:apply " "$CALLS")" == 1 ]] || exit 24
+    grep -q "^kubectl:apply .*--context ubuntu-hostinger " "$CALLS" || exit 25
+    if grep -q "^curl:.*alertmanager-slack" "$CALLS"; then exit 26; fi
+    critical="$(awk "/^  - name:/ { inside = (\$3 == \"sms-critical\") } inside" "$CAPTURE")"
+    grep -q "to: .*operator@example.invalid" <<<"$critical" || exit 20
+    grep -q "to: .*555@example.invalid" <<<"$critical" || exit 21
+    if grep -q "slack_configs:\|hooks.slack.com" "$CAPTURE"; then exit 22; fi
+    observability_alertmanager_config || { cat "$CALLS" >&2; exit 31; }
+    grep -q "hooks.slack.com/services/T000/B000/secret" "$CAPTURE" || exit 23
+    grep -q "^curl:.*alertmanager-slack" "$CALLS" || exit 27
+    [[ "$(grep -c "^kubectl:apply .*--context k3d-k3d-cluster " "$CALLS")" == 1 ]] || exit 28
+  ' _ "${BATS_TEST_DIRNAME}/../../.." "${capture}" "${calls}" "${OBSERVABILITY_PLUGIN}"
+  [ "${status}" -eq 0 ]
+  grep -q -- "--context ubuntu-hostinger" "${calls}"
+  grep -q -- "--context k3d-k3d-cluster" "${calls}"
+  [[ "${output}" != *"SENTINEL-PW"* ]]
+  [[ "${output}" != *"operator@example.invalid"* ]]
+  [[ "${output}" != *"555@example.invalid"* ]]
+  if grep -Eq "SENTINEL-PW|dG9rZW4|operator@example.invalid|555@example.invalid" "${calls}"; then false; fi
+}
+
+@test "invalid context and extra arguments reach neither Vault nor a cluster" {
+  local calls="${BATS_TEST_TMPDIR}/calls.log"
+  run bash -c '
+    _info() { :; }; _warn() { :; }; _err() { :; }
+    _kubectl() { printf called >> "$CALLS"; }
+    curl() { printf called >> "$CALLS"; }
+    export PLUGINS_DIR=/nonexistent SCRIPT_DIR="$1/scripts" CALLS="$2"
+    source "$3"
+    for wrong in "x; touch marker" ubuntu-k3s ubuntu-hostinger-2 k3d-other k3d-k3d-cluster-2 " ubuntu-hostinger"; do
+      observability_alertmanager_config "$wrong" && exit 10
+    done
+    observability_alertmanager_config ubuntu-hostinger extra && exit 11
+    [[ ! -e "$CALLS" ]]
+  ' _ "${BATS_TEST_DIRNAME}/../../.." "${calls}" "${OBSERVABILITY_PLUGIN}"
+  [ "${status}" -eq 0 ]
+  [ ! -e "${calls}" ]
+}
+
+@test "make forwards CONTEXT as one quoted argument and hostile values cannot execute" {
+  local root="${BATS_TEST_DIRNAME}/../../.." scratch="${BATS_TEST_TMPDIR}/make-standin" marker="${BATS_TEST_TMPDIR}/marker" expected
+  [ -d "${root}/scripts" ] || false
+  run make -n -s -C "${root}" alertmanager-config
+  [ "${status}" -eq 0 ]
+  [ "${output}" = './scripts/k3d-manager observability_alertmanager_config' ]
+  [[ "${output}" != *"observability_alertmanager_config \"\$CONTEXT\""* ]]
+  run make -n -s -C "${root}" alertmanager-config CONTEXT=ubuntu-hostinger
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"observability_alertmanager_config \"\$CONTEXT\""* ]]
+
+  mkdir -p "${scratch}/scripts"
+  cp "${root}/Makefile" "${scratch}/Makefile"
+  cat > "${scratch}/scripts/k3d-manager" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$#" > "$ARGUMENTS_FILE"
+printf '%s\n' "$@" >> "$ARGUMENTS_FILE"
+EOF
+  chmod +x "${scratch}/scripts/k3d-manager"
+  [[ "${scratch}/" == "${BATS_TEST_TMPDIR}/"* ]]
+  [ "${scratch}/scripts/k3d-manager" = "${BATS_TEST_TMPDIR}/make-standin/scripts/k3d-manager" ]
+
+  run env -u CONTEXT ARGUMENTS_FILE="${BATS_TEST_TMPDIR}/args" make -s -C "${scratch}" alertmanager-config
+  [ "${status}" -eq 0 ]
+  expected=$'1\nobservability_alertmanager_config'
+  [ "$(cat "${BATS_TEST_TMPDIR}/args")" = "${expected}" ]
+  run env ARGUMENTS_FILE="${BATS_TEST_TMPDIR}/args" make -s -C "${scratch}" alertmanager-config CONTEXT=ubuntu-hostinger
+  [ "${status}" -eq 0 ]
+  expected=$'2\nobservability_alertmanager_config\nubuntu-hostinger'
+  [ "$(cat "${BATS_TEST_TMPDIR}/args")" = "${expected}" ]
+  run env CONTEXT=ubuntu-hostinger ARGUMENTS_FILE="${BATS_TEST_TMPDIR}/args" make -s -C "${scratch}" alertmanager-config
+  [ "${status}" -eq 0 ]
+  [ "$(cat "${BATS_TEST_TMPDIR}/args")" = "${expected}" ]
+
+  local hostile
+  # shellcheck disable=SC2016
+  for hostile in "x; touch ${marker}" '$(touch MARKER)' '`touch MARKER`' '$(shell touch MARKER)'; do
+    hostile="${hostile//MARKER/${marker}}"
+    run env CONTEXT="${hostile}" ARGUMENTS_FILE="${BATS_TEST_TMPDIR}/args" make -s -C "${scratch}" alertmanager-config
+    [ "${status}" -eq 0 ]
+    expected="2
+observability_alertmanager_config
+${hostile}"
+    if [ "$(cat "${BATS_TEST_TMPDIR}/args")" != "${expected}" ]; then
+      printf 'make argument was not preserved literally: %s\nactual arguments:\n%s\n' "${hostile}" "$(cat "${BATS_TEST_TMPDIR}/args")"
+      false
+    fi
+    [ ! -e "${marker}" ]
+    # make expands $(...) in its own arguments before any recipe; whoever types them can run anything already
+    [[ "${hostile}" == *'$('* ]] && continue
+    run env ARGUMENTS_FILE="${BATS_TEST_TMPDIR}/args" make -s -C "${scratch}" alertmanager-config "CONTEXT=${hostile}"
+    [ "${status}" -eq 0 ]
+    if [ "$(cat "${BATS_TEST_TMPDIR}/args")" != "${expected}" ]; then
+      printf 'make argument was not preserved literally: %s\nactual arguments:\n%s\n' "${hostile}" "$(cat "${BATS_TEST_TMPDIR}/args")"
+      false
+    fi
+    [ ! -e "${marker}" ]
+  done
 }

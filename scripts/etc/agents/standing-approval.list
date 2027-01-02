@@ -1,0 +1,7 @@
+# Operator-approved small-change paths. Changes to this list require operator approval.
+k3d-manager:docs/
+k3d-manager:CHANGELOG.md
+k3d-manager:scripts/tests/fixtures/
+k3d-manager:scripts/etc/argocd/platform-ops/grafana-dashboard-host-disk.yaml
+k3d-manager:scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml
+k3d-manager:scripts/etc/argocd/platform-ops/grafana-dashboard-agent-dispatch.yaml

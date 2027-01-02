@@ -9,7 +9,8 @@ child-route matcher.
 
 - `null` discards alerts. It is the root default and also intentionally receives
   `TrivyCriticalVulnerabilityDetected` before the critical route.
-- `sms-critical` sends `severity = critical` alerts to the configured SMS gateway.
+- `sms-critical` sends `severity = critical` alerts to the configured SMS gateway and the
+  operator's mailbox. Text messages can be hours late, so rely on the mailbox for critical alerts.
 - `sms-critical` sends a resolved text naming the alert and where it recovered, as well as the
   initial firing text. The `platform-warning` email receiver also names resolved alerts.
 - `platform-warning` emails the operator's `ALERTMANAGER_GMAIL_FROM` mailbox for the
@@ -48,8 +49,13 @@ make test-alertmanager-behaviour
 ```
 
 To re-render and apply only the hub Alertmanager Secret after changing the template, use
-`make alertmanager-config`; it reads the Alertmanager credentials from Vault and never prints the
-rendered configuration.
+`make alertmanager-config`. To apply the same repository configuration to Hostinger, use
+`make alertmanager-config CONTEXT=ubuntu-hostinger`. The command reads the Alertmanager credentials
+from Vault and never prints the rendered configuration. Hostinger receives the SMS gateway and mail
+configuration; the Hub-only Slack address is not read for that context. Text messages can be hours
+late, so rely on the mailbox for critical alerts.
+Run both commands on the hub, also after a change of the mail password or an address in Vault: until
+then each cluster keeps the old one.
 
 The operator verifies the deployed route tree and a delivered `KubeJobFailed` email after
 deployment; this guide covers the repository-side checks only. The behaviour test renders the

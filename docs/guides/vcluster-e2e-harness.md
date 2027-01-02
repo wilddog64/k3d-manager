@@ -29,7 +29,7 @@ the host's nodes. That makes it the ideal substrate for a **per-candidate** e2e 
 
 The harness builds on the existing `vcluster.sh` plugin
 (`vcluster_create` / `vcluster_destroy` / `_vcluster_kubeconfig_path`), which requires
-a host cluster context (`VCLUSTER_HOST_CONTEXT` or the current kube-context).
+a host cluster context (`VCLUSTER_HOST_CONTEXT` or the current kube-context); every vCluster CLI, Helm, and host-cluster kubectl call uses that context.
 
 **Prerequisite:** run `make e2e`; the foundation contract resolves the pinned vCluster
 CLI under `${XDG_DATA_HOME:-$HOME/.local/share}/lib-foundation/vcluster/<version>/`.

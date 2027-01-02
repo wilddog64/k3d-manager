@@ -1,0 +1,53 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hub-watch
+  namespace: monitoring
+  labels:
+    release: acg-kube-prometheus-stack
+spec:
+  groups:
+    - name: hub-watch
+      interval: 1m
+      rules:
+        - alert: HubSilent
+          expr: time() - push_time_seconds{job="k3dm-hub-alive"} > 600
+          labels:
+            severity: warning
+            cluster: hub
+          annotations:
+            summary: Hub liveness signal is missing
+            description: The hub has not sent its liveness signal for over 10 minutes. A broken link to Hostinger looks the same as a dead hub.
+        - alert: HubSilent
+          expr: time() - push_time_seconds{job="k3dm-hub-alive"} > 1800
+          labels:
+            severity: critical
+            cluster: hub
+          annotations:
+            summary: Hub liveness signal is missing
+            description: The hub has not sent its liveness signal for over 30 minutes. A broken link to Hostinger looks the same as a dead hub.
+        - alert: HubAlertsNotDelivered
+          expr: (time() - push_time_seconds{job="k3dm-hub-alerts"} > 600) and ignoring(job) (time() - push_time_seconds{job="k3dm-hub-alive"} <= 600)
+          labels:
+            severity: warning
+            cluster: hub
+          annotations:
+            summary: Hub alerts are not being delivered
+            description: The hub is alive, but its alert delivery signal is over 10 minutes old. Check Alertmanager and the link to Hostinger.
+        - alert: HubAlertsNotDelivered
+          expr: (time() - push_time_seconds{job="k3dm-hub-alerts"} > 1800) and ignoring(job) (time() - push_time_seconds{job="k3dm-hub-alive"} <= 600)
+          labels:
+            severity: critical
+            cluster: hub
+          annotations:
+            summary: Hub alerts are not being delivered
+            description: The hub is alive, but its alert delivery signal is over 30 minutes old. Check Alertmanager and the link to Hostinger.
+        - alert: HubHeartbeatMissing
+          expr: absent(push_time_seconds{job="k3dm-hub-alive"}) or absent(push_time_seconds{job="k3dm-hub-alerts"})
+          for: 15m
+          labels:
+            severity: warning
+            cluster: hub
+          annotations:
+            summary: Hub heartbeat has never arrived
+            description: A hub heartbeat group is missing from Pushgateway for 15 minutes.

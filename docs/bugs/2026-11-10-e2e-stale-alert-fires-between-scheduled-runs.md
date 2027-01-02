@@ -1,6 +1,7 @@
 # Bug: `E2EVerificationStale` fires every week between the Saturday and Wednesday e2e runs
 
-**Status:** CLOSED — P3 passed over at two groomings, won't-fix for now; reopen on recurrence (grooming 2026-11-22, operator); was: OPEN
+**Status:** OPEN — reopened 2026-12-30 on recurrence (see the end), waits for triage; was: CLOSED — P3 passed over at two groomings, won't-fix for now; reopen on recurrence (grooming 2026-11-22, operator)
+**Waiting on:** operator decision — since 2026-12-30
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-12 (False-positive staleness alert and cosmetic label collision on scheduled E2E test runs with no service outage or functional breakage); Claude proposed P3. Agreed.
 **Triage:** close — grooming 2026-11-22, operator; was: passed over, 1st — grooming 2026-11-12, operator.
@@ -75,3 +76,12 @@ interface:
 `E2EVerificationStale` for `product-catalog/vcluster` emailed at 10:39Z Tuesday (alert start 10:34Z, read live on the
 hub Alertmanager 2026-11-17 ~12:45Z). Saturday 02:00 PST (10:00Z) plus 3 days plus `for: 30m` gives exactly that
 time, so it is the Saturday-to-Wednesday gap again. It should clear after the Wednesday 02:00 run passes.
+
+## Recurrence, 2026-12-30 (operator, alert e-mail)
+
+Read on the hub, 2026-12-30T17:26Z. One e-mail with two parts:
+
+- `api+flows` (vcluster): ended by itself after the Wednesday run passed at 10:05Z. The same gap as above: Saturday to Wednesday is longer than the 3 days of the rule.
+- `stripe` (sandbox): firing since 2026-12-18, last pass 2026-12-02. This tier has no schedule and runs only on a sandbox, which is on hold. So the alert is true, but nobody can act on it.
+
+For triage: the limit for `vcluster` to 4 days and 12 hours; no stale alert for `sandbox` while nothing runs it by a schedule.

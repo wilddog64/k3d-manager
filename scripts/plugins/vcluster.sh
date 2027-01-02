@@ -8,6 +8,7 @@ VCLUSTER_VALUES_FILE="${VCLUSTER_VALUES_FILE:-}"
 VCLUSTER_LOCAL_PORT="${VCLUSTER_LOCAL_PORT:-11443}"
 VCLUSTER_SKIP_VERSION_CHECK="${VCLUSTER_SKIP_VERSION_CHECK:-true}"
 _VCLUSTER_BIN=""
+_VCLUSTER_HOST_CONTEXT=""
 export VCLUSTER_NAMESPACE
 export VCLUSTER_VERSION
 export VCLUSTER_KUBECONFIG_DIR
@@ -122,13 +123,13 @@ function vcluster_create() {
   target_kubeconfig="$(_vcluster_kubeconfig_path "$name")"
 
   if [[ "${DRY_RUN:-0}" == "1" ]]; then
-    printf 'DRY_RUN: vcluster create %s in namespace %s (chart %s)\n' "$name" "$VCLUSTER_NAMESPACE" "$VCLUSTER_VERSION"
+    printf 'DRY_RUN: vcluster create %s in namespace %s on host context %s (chart %s)\n' "$name" "$VCLUSTER_NAMESPACE" "$(_vcluster_host_context)" "$VCLUSTER_VERSION"
     printf 'DRY_RUN: kubeconfig will be written to %s\n' "$target_kubeconfig"
     return 0
   fi
 
   _vcluster_reconcile_namespace "$name"
-  _run_command -- "$_VCLUSTER_BIN" create "$name" -n "$VCLUSTER_NAMESPACE" \
+  _vcluster_cli create "$name" -n "$VCLUSTER_NAMESPACE" \
     --chart-version "$VCLUSTER_VERSION" --connect=false -f "$values_file"
   _vcluster_wait_ready "$name"
   _vcluster_export_kubeconfig "$name"
@@ -143,15 +144,17 @@ function vcluster_create() {
 # teardown regression instead of surfacing it.
 function _vcluster_reconcile_namespace() {
   local keep="${1:-}"
+  local host_context=""
+  host_context="$(_vcluster_host_context)" || return 1
   local list_output="" cluster_name=""
-  list_output="$(_run_command --no-exit --quiet -- "$_VCLUSTER_BIN" list -n "$VCLUSTER_NAMESPACE" --output json 2>/dev/null || true)"
+  list_output="$(_vcluster_cli --no-exit --quiet list -n "$VCLUSTER_NAMESPACE" --output json 2>/dev/null || true)"
 
   while IFS= read -r cluster_name; do
     [[ -z "$cluster_name" || "$cluster_name" == "$keep" ]] && continue
     _warn "vCluster '${cluster_name}' is an orphan in namespace '${VCLUSTER_NAMESPACE}' (its run never tore down); deleting it before creating '${keep}'"
-    if ! _run_command --no-exit -- "$_VCLUSTER_BIN" delete "$cluster_name" -n "$VCLUSTER_NAMESPACE" --wait; then
+    if ! _vcluster_cli --no-exit delete "$cluster_name" -n "$VCLUSTER_NAMESPACE" --wait; then
       _warn "vcluster delete '${cluster_name}' failed; falling back to helm uninstall"
-      _run_command --no-exit -- helm -n "$VCLUSTER_NAMESPACE" uninstall "$cluster_name" --wait || true
+      _vcluster_host_helm --no-exit -n "$VCLUSTER_NAMESPACE" uninstall "$cluster_name" --wait || true
     fi
   done < <(jq -r '.[]?.Name // empty' 2>/dev/null <<< "$list_output" || true)
 
@@ -169,7 +172,7 @@ function vcluster_destroy() {
   kubeconfig_path="$(_vcluster_kubeconfig_path "$name")"
 
   if [[ "${DRY_RUN:-0}" == "1" ]]; then
-    printf 'DRY_RUN: vcluster delete %s in namespace %s\n' "$name" "$VCLUSTER_NAMESPACE"
+    printf 'DRY_RUN: vcluster delete %s in namespace %s on host context %s\n' "$name" "$VCLUSTER_NAMESPACE" "$(_vcluster_host_context)"
     printf 'DRY_RUN: kubeconfig %s would be removed\n' "$kubeconfig_path"
     printf 'DRY_RUN: deregister %s from hub ArgoCD (cluster-%s + %s-preflight-* appsets/apps)\n' "$name" "$name" "$name"
     return 0
@@ -180,9 +183,9 @@ function vcluster_destroy() {
   _vcluster_ensure_exists "$name" || return 1
 
   _vcluster_deregister_from_hub "$name"
-  if ! _run_command --no-exit -- "$_VCLUSTER_BIN" delete "$name" -n "$VCLUSTER_NAMESPACE" --wait; then
+  if ! _vcluster_cli --no-exit delete "$name" -n "$VCLUSTER_NAMESPACE" --wait; then
     _warn "vcluster delete '$name' failed (child API may be unreachable); falling back to helm uninstall"
-    _run_command --no-exit -- helm -n "$VCLUSTER_NAMESPACE" uninstall "$name" --wait || true
+    _vcluster_host_helm --no-exit -n "$VCLUSTER_NAMESPACE" uninstall "$name" --wait || true
   fi
   _vcluster_remove_proxy "$name"
   if [[ -f "$kubeconfig_path" ]]; then
@@ -276,10 +279,11 @@ function vcluster_use() {
 
 function vcluster_list() {
   _vcluster_check_prerequisites
-  _run_command -- "$_VCLUSTER_BIN" list -n "$VCLUSTER_NAMESPACE"
+  _vcluster_cli list -n "$VCLUSTER_NAMESPACE"
 }
 
 function _vcluster_check_prerequisites() {
+  _VCLUSTER_HOST_CONTEXT=""
   if ! _VCLUSTER_BIN="$(foundation_ensure_vcluster_cli "$VCLUSTER_VERSION")" || [[ -z "${_VCLUSTER_BIN}" ]]; then
     _err "Unable to resolve the vCluster CLI through foundation_ensure_vcluster_cli for version ${VCLUSTER_VERSION}"
   fi
@@ -290,6 +294,60 @@ function _vcluster_check_prerequisites() {
   if ! _kubectl --no-exit --quiet -- --context "${host_context}" get nodes >/dev/null 2>&1; then
     _err "Host cluster context not available: ${host_context}"
   fi
+  _VCLUSTER_HOST_CONTEXT="$host_context"
+}
+
+function _vcluster_host_context() {
+  local host_context="${VCLUSTER_HOST_CONTEXT:-${_VCLUSTER_HOST_CONTEXT:-}}"
+  if [[ -z "$host_context" ]]; then
+    host_context="$(_kubectl config current-context 2>/dev/null || true)"
+  fi
+  if [[ -z "$host_context" ]]; then
+    _err "Host cluster context not available; set VCLUSTER_HOST_CONTEXT or configure a current kubectl context"
+  fi
+  printf '%s\n' "$host_context"
+}
+
+function _vcluster_cli() {
+  local -a pre=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --quiet|--prefer-sudo|--require-sudo|--no-exit) pre+=("$1"); shift ;;
+      --) shift; break ;;
+      *) break ;;
+    esac
+  done
+  local host_context=""
+  host_context="$(_vcluster_host_context)" || return 1
+  _run_command ${pre[@]+"${pre[@]}"} -- "$_VCLUSTER_BIN" "$@" --context "$host_context"
+}
+
+function _vcluster_host_kubectl() {
+  local -a pre=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --quiet|--prefer-sudo|--require-sudo|--no-exit) pre+=("$1"); shift ;;
+      --) shift; break ;;
+      *) break ;;
+    esac
+  done
+  local host_context=""
+  host_context="$(_vcluster_host_context)" || return 1
+  _kubectl ${pre[@]+"${pre[@]}"} -- --context "$host_context" "$@"
+}
+
+function _vcluster_host_helm() {
+  local -a pre=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --quiet|--prefer-sudo|--require-sudo|--no-exit) pre+=("$1"); shift ;;
+      --) shift; break ;;
+      *) break ;;
+    esac
+  done
+  local host_context=""
+  host_context="$(_vcluster_host_context)" || return 1
+  _run_command ${pre[@]+"${pre[@]}"} -- helm "$@" --kube-context "$host_context"
 }
 
 function _vcluster_wait_ready() {
@@ -301,7 +359,7 @@ function _vcluster_wait_ready() {
   local timeout=60
   local interval=2
   local elapsed=0
-  until _kubectl --no-exit --quiet -- -n "$VCLUSTER_NAMESPACE" \
+  until _vcluster_host_kubectl --no-exit --quiet -- -n "$VCLUSTER_NAMESPACE" \
     get pod -l "$selector" --no-headers 2>/dev/null | grep . >/dev/null; do
     sleep "$interval"
     elapsed=$((elapsed + interval))
@@ -309,7 +367,7 @@ function _vcluster_wait_ready() {
       _err "vCluster pod for '${name}' never appeared (selector: ${selector})"
     fi
   done
-  _kubectl -n "$VCLUSTER_NAMESPACE" wait --for=condition=Ready --timeout=300s pod -l "$selector"
+  _vcluster_host_kubectl -n "$VCLUSTER_NAMESPACE" wait --for=condition=Ready --timeout=300s pod -l "$selector"
 }
 
 function _vcluster_export_kubeconfig() {
@@ -317,11 +375,13 @@ function _vcluster_export_kubeconfig() {
   if [[ -z "$name" ]]; then
     _err "vCluster name required"
   fi
+  local host_context=""
+  host_context="$(_vcluster_host_context)" || return 1
   _run_command -- mkdir -p "$VCLUSTER_KUBECONFIG_DIR"
   local kubeconfig
   kubeconfig="$(_vcluster_kubeconfig_path "$name")"
   local config
-  config="$(_run_command -- "$_VCLUSTER_BIN" connect "$name" -n "$VCLUSTER_NAMESPACE" \
+  config="$(_vcluster_cli connect "$name" -n "$VCLUSTER_NAMESPACE" \
     --local-port "$VCLUSTER_LOCAL_PORT" --print)"
   _write_sensitive_file "$kubeconfig" "$config"
   _info "Kubeconfig written to $kubeconfig"
@@ -346,8 +406,10 @@ function _vcluster_refresh_connection() {
   if [[ -z "$name" ]]; then
     _err "vCluster name required"
   fi
+  local host_context=""
+  host_context="$(_vcluster_host_context)" || return 1
   _vcluster_remove_proxy "$name"
-  _run_command --quiet -- "$_VCLUSTER_BIN" connect "$name" -n "$VCLUSTER_NAMESPACE" \
+  _vcluster_cli --quiet connect "$name" -n "$VCLUSTER_NAMESPACE" \
     --local-port "$VCLUSTER_LOCAL_PORT" --print >/dev/null 2>&1 || true
 }
 
@@ -383,7 +445,7 @@ function _vcluster_ensure_exists() {
   # chain cannot catch that: _e2e_teardown guards vcluster_destroy with `|| _warn`, and
   # the exit skipped the proxy, kubeconfig and log cleanup that follows it.
   local list_output=""
-  if ! list_output="$(_run_command --no-exit --quiet -- "$_VCLUSTER_BIN" list -n "$VCLUSTER_NAMESPACE")"; then
+  if ! list_output="$(_vcluster_cli --no-exit --quiet list -n "$VCLUSTER_NAMESPACE")"; then
     _warn "vCluster '$name' not found in namespace '$VCLUSTER_NAMESPACE'"
     return 1
   fi

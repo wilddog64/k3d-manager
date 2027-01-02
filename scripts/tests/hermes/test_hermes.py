@@ -7,6 +7,7 @@ import inspect
 import re
 import sys
 import pytest
+import time
 from urllib.error import HTTPError, URLError
 from types import SimpleNamespace
 from datetime import datetime, timezone, timedelta
@@ -2125,6 +2126,117 @@ def test_resolved_keeps_pending_on_approval_resample(monkeypatch):
     monkeypatch.setattr(k3dm_hermes.repairs, "propose", lambda *_: [])
     k3dm_hermes._run_cycle(state)
     assert state["pending_repairs"].get(proposal["action_id"]) == proposal
+
+
+def test_run_cycle_adds_independent_webhook_answer_data_before_approval_return(monkeypatch):
+    _cycle_with_stubs(monkeypatch, {}, None)
+    monkeypatch.setattr(k3dm_hermes, "data_layer", lambda *_a, **_k: {
+        "sensor": "data_layer", "status": "unknown", "evidence": "unavailable", "data": {"kept": 2}})
+    monkeypatch.setattr(k3dm_hermes, "_webhook_answers", lambda host: host == "127.0.0.1:9")
+    original = {"kept": 1}
+    monkeypatch.setattr(k3dm_hermes, "eso", lambda *_a, **_k: {
+        "sensor": "eso", "status": "unknown", "evidence": "unavailable", "data": original})
+    records, _ = k3dm_hermes._run_cycle({}, withdraw_on_resolve=False, capture=False)
+    eso_record = next(item for item in records if item["sensor"] == "eso")
+    layer_record = next(item for item in records if item["sensor"] == "data_layer")
+    assert original == {"kept": 1}
+    assert eso_record["data"] == {"kept": 1, "webhook_answers": True}
+    assert layer_record["data"] == {"kept": 2, "webhook_answers": True}
+    assert eso_record["data"] is not layer_record["data"]
+
+
+def test_real_approval_sample_keeps_false_webhook_answer_reading(monkeypatch):
+    _cycle_with_stubs(monkeypatch, {}, None)
+    for sensor in ("eso", "data_layer"):
+        monkeypatch.setattr(k3dm_hermes, sensor, lambda *_a, __sensor=sensor, **_k: {
+            "sensor": __sensor, "status": "unknown", "evidence": "source unavailable", "data": {}})
+    monkeypatch.setattr(k3dm_hermes, "_webhook_answers", lambda _host: False)
+    current = {}
+    sampled = k3dm_hermes._sample(current)
+    assert all(item["data"]["webhook_answers"] is False
+               for item in sampled if item["sensor"] in ("eso", "data_layer"))
+    k3dm_hermes.repairs.propose(sampled, current)
+    offer = k3dm_hermes.repairs.propose(sampled, current)[0]
+    monkeypatch.setattr(k3dm_hermes.repairs, "_webhook_agent_present", lambda: True)
+    approved_sample = k3dm_hermes._sample(current)
+    result = k3dm_hermes.repairs.approve(offer["action_id"], current, approved_sample,
+                                         lambda *_args: (0, "done"))
+    assert result["outcome"] == "executed"
+
+
+@pytest.mark.parametrize("status", [200, 401, 404])
+def test_webhook_root_any_http_status_counts_as_answer(status):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.send_response(status)
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    assert server.server_address[0] == "127.0.0.1", "test server must bind loopback only"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert k3dm_hermes._webhook_answers(f"127.0.0.1:{server.server_port}", timeout=0.5)
+        assert seen == [("/", None)]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def test_webhook_root_closed_and_silent_endpoints_are_not_answers():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import socket
+    import threading
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    address = sock.getsockname()
+    assert address[0] == "127.0.0.1", "closed-port fixture must target loopback only"
+    port = address[1]
+    sock.close()
+    assert not k3dm_hermes._webhook_answers(f"127.0.0.1:{port}", timeout=0.2)
+
+    class SilentHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            threading.Event().wait(4)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SilentHandler)
+    assert server.server_address[0] == "127.0.0.1", "silent test server must bind loopback only"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    started = time.monotonic()
+    try:
+        assert not k3dm_hermes._webhook_answers(f"127.0.0.1:{server.server_port}", timeout=0.1)
+        assert time.monotonic() - started < 2
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.mark.parametrize("statuses", [("unknown", "healthy"), ("healthy", "healthy")])
+def test_run_cycle_does_not_probe_unless_both_webhook_sensors_unknown(monkeypatch, statuses):
+    _cycle_with_stubs(monkeypatch, {}, None)
+    for sensor, status in zip(("eso", "data_layer"), statuses):
+        monkeypatch.setattr(k3dm_hermes, sensor, lambda *_a, __sensor=sensor, __status=status, **_k: {
+            "sensor": __sensor, "status": __status, "evidence": "fixture", "data": {}})
+    calls = []
+    monkeypatch.setattr(k3dm_hermes, "_webhook_answers", lambda *_a: calls.append(True))
+    records, _ = k3dm_hermes._run_cycle({}, withdraw_on_resolve=False, capture=False)
+    assert not calls
+    assert all("webhook_answers" not in item["data"] for item in records if item["sensor"] in ("eso", "data_layer"))
 
 
 def test_recommended_line_on_text_card(monkeypatch):

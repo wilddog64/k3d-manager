@@ -795,7 +795,7 @@ STUB
 }
 
 @test "acg-up restarts the argocd browser listener when only the wrapper changed" {
-  run grep -nF 'if [[ -f "${_argocd_browser_plist}" ]] && [[ "${_argocd_browser_wrapper_changed}" -eq 0 ]] && diff -q' bin/cluster-up
+  run grep -nF 'if [[ -f "${_argocd_browser_plist}" ]] && [[ "${_argocd_browser_wrapper_changed}" -eq 0 ]] && [[ "${_argocd_browser_tls_renewed}" -eq 0 ]] && diff -q' bin/cluster-up
   [ "$status" -eq 0 ]
 
   run grep -cF '_argocd_browser_wrapper_changed=1' bin/cluster-up
@@ -1373,4 +1373,121 @@ _stop_vault_port_fixture() {
   [ "$output" -eq 1 ]
   run grep -cE 'lsof -ti:"\$\{_vault_local_port\}" 2>' bin/cluster-up
   [ "$output" -eq 0 ]
+}
+
+@test "cluster-up only trusts a healthy ArgoCD listener with a fresh certificate" {
+  run grep -F 'if [[ "${_argocd_browser_tls_was_fresh}" -eq 1 ]] && _argocd_browser_https_is_ready' bin/cluster-up
+  [ "$status" -eq 0 ]
+  run grep -F '[[ "${_argocd_browser_tls_renewed}" -eq 0 ]]' bin/cluster-up
+  [ "$status" -eq 0 ]
+  run grep -F '_argocd_issue_browser_tls_material "${_argocd_browser_tls_dir}"' bin/cluster-up
+  [ "$status" -eq 0 ]
+}
+
+@test "cluster-up renews a stale certificate even when the address answers and restarts the listener" {
+  local repo_root block home_dir state_dir stub_bin cert
+  repo_root="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+  home_dir="${BATS_TEST_TMPDIR}/home"
+  state_dir="${BATS_TEST_TMPDIR}/state"
+  stub_bin="${BATS_TEST_TMPDIR}/bin"
+  cert="${state_dir}/argocd-browser-https-tls/fullchain.crt"
+  block="${BATS_TEST_TMPDIR}/browser-block.sh"
+  mkdir -p "${state_dir}/run" "${state_dir}/bin" "${state_dir}/logs" "${state_dir}/argocd-browser-https-tls" "${home_dir}/Library/LaunchAgents" "${stub_bin}"
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${state_dir}/argocd-browser-https-tls/tls.key" \
+    -out "${cert}" -days 5 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  printf 'same wrapper\n' > "${state_dir}/bin/argocd-browser-https.sh"
+  printf 'existing plist\n' > "${home_dir}/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist"
+  cat > "${stub_bin}/launchctl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${LAUNCHCTL_LOG}"
+EOF
+  chmod +x "${stub_bin}/launchctl"
+  {
+    printf '%s\n' 'if _is_mac; then'
+    awk '
+      /Step 4c\/12 — Installing ArgoCD browser HTTPS listener/ { capture=1 }
+      capture && index($0, "_cluster_provider") && index($0, "k3s-gcp") { exit }
+      capture { print }
+    ' bin/cluster-up
+  } > "${block}"
+  [ -s "${block}" ]
+  sed -n '/^function _argocd_browser_tls_is_fresh()/,/^}/p' scripts/plugins/argocd.sh > "${BATS_TEST_TMPDIR}/fresh.sh"
+  run env HOME="${home_dir}" PATH="${stub_bin}:${PATH}" K3DM_LAUNCHD_DIR="${BATS_TEST_TMPDIR}/no-relay" \
+    LAUNCHCTL_LOG="${BATS_TEST_TMPDIR}/launchctl.log" bash -c '
+      set -euo pipefail
+      [[ "$HOME" == "$1" ]]
+      _ACG_STATE_DIR="$2"
+      REPO_ROOT="$5"
+      _run_command() { shift 3; "$@"; }
+      ARGOCD_BROWSER_TLS_DIR="$2/argocd-browser-https-tls"
+      ARGOCD_BROWSER_TLS_CERT_FILE="$ARGOCD_BROWSER_TLS_DIR/fullchain.crt"
+      ARGOCD_BROWSER_TLS_KEY_FILE="$ARGOCD_BROWSER_TLS_DIR/tls.key"
+      ARGOCD_BROWSER_LISTENER_WRAPPER="$2/bin/argocd-browser-https.sh"
+      ARGOCD_BROWSER_LISTENER_PLIST="$HOME/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist"
+      ARGOCD_BROWSER_LISTENER_LOG="$2/logs/argocd-browser-https.log"
+      ARGOCD_BROWSER_LISTENER_LAUNCHCTL_LOG="$2/logs/launchctl.log"
+      _is_mac() { return 0; }
+      _info() { :; }
+      _argocd_browser_https_is_ready() { return 0; }
+      _argocd_issue_browser_tls_material() {
+        openssl req -x509 -newkey rsa:2048 -nodes -keyout "$1/tls.key" -out "$1/fullchain.crt" -days 20 -subj "/CN=fixture.invalid" >/dev/null 2>&1
+      }
+      _acg_trust_vault_ca() { :; }
+      _argocd_write_browser_https_wrapper() { printf "same wrapper\\n" > "$1"; }
+      source "$3"
+      source "$4"
+    ' bash "${home_dir}" "${state_dir}" "${BATS_TEST_TMPDIR}/fresh.sh" "${block}" "${repo_root}"
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output"; false; }
+  openssl x509 -in "${cert}" -checkend 864000 >/dev/null 2>&1
+  [ "$?" -eq 0 ]
+  grep -Fq 'bootstrap gui/' "${BATS_TEST_TMPDIR}/launchctl.log"
+}
+
+@test "cluster-up leaves a fresh certificate alone when the address answers" {
+  local repo_root block home_dir state_dir stub_bin cert
+  repo_root="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+  home_dir="${BATS_TEST_TMPDIR}/home"
+  state_dir="${BATS_TEST_TMPDIR}/state"
+  stub_bin="${BATS_TEST_TMPDIR}/bin"
+  cert="${state_dir}/argocd-browser-https-tls/fullchain.crt"
+  block="${BATS_TEST_TMPDIR}/browser-block.sh"
+  mkdir -p "${state_dir}/run" "${state_dir}/bin" "${state_dir}/logs" "${state_dir}/argocd-browser-https-tls" "${home_dir}/Library/LaunchAgents" "${stub_bin}"
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "${state_dir}/argocd-browser-https-tls/tls.key" \
+    -out "${cert}" -days 20 -subj '/CN=fixture.invalid' >/dev/null 2>&1
+  cp "${cert}" "${BATS_TEST_TMPDIR}/fresh-cert.before"
+  cat > "${stub_bin}/launchctl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${LAUNCHCTL_LOG}"
+EOF
+  chmod +x "${stub_bin}/launchctl"
+  {
+    printf '%s\n' 'if _is_mac; then'
+    awk '/Step 4c\/12 — Installing ArgoCD browser HTTPS listener/ { capture=1 } capture && index($0, "_cluster_provider") && index($0, "k3s-gcp") { exit } capture { print }' bin/cluster-up
+  } > "${block}"
+  sed -n '/^function _argocd_browser_tls_is_fresh()/,/^}/p' scripts/plugins/argocd.sh > "${BATS_TEST_TMPDIR}/fresh.sh"
+  run env HOME="${home_dir}" PATH="${stub_bin}:${PATH}" K3DM_LAUNCHD_DIR="${BATS_TEST_TMPDIR}/no-relay" \
+    LAUNCHCTL_LOG="${BATS_TEST_TMPDIR}/launchctl.log" ISSUER_LOG="${BATS_TEST_TMPDIR}/issuer.log" bash -c '
+      set -euo pipefail
+      [[ "$HOME" == "$1" ]]
+      _ACG_STATE_DIR="$2"
+      REPO_ROOT="$3"
+      _run_command() { shift 3; "$@"; }
+      ARGOCD_BROWSER_TLS_DIR="$2/argocd-browser-https-tls"
+      ARGOCD_BROWSER_TLS_CERT_FILE="$ARGOCD_BROWSER_TLS_DIR/fullchain.crt"
+      ARGOCD_BROWSER_TLS_KEY_FILE="$ARGOCD_BROWSER_TLS_DIR/tls.key"
+      ARGOCD_BROWSER_LISTENER_WRAPPER="$2/bin/argocd-browser-https.sh"
+      ARGOCD_BROWSER_LISTENER_PLIST="$HOME/Library/LaunchAgents/com.k3d-manager.browser.argocd-https.plist"
+      ARGOCD_BROWSER_LISTENER_LOG="$2/logs/argocd-browser-https.log"
+      _is_mac() { return 0; }
+      _info() { :; }
+      _argocd_browser_https_is_ready() { return 0; }
+      _argocd_issue_browser_tls_material() { printf called >> "$ISSUER_LOG"; return 1; }
+      _acg_trust_vault_ca() { :; }
+      source "$4"
+      source "$5"
+    ' bash "${home_dir}" "${state_dir}" "${repo_root}" "${BATS_TEST_TMPDIR}/fresh.sh" "${block}"
+  [ "$status" -eq 0 ]
+  cmp -s "${BATS_TEST_TMPDIR}/fresh-cert.before" "${cert}"
+  [ ! -e "${BATS_TEST_TMPDIR}/issuer.log" ]
+  [ ! -e "${BATS_TEST_TMPDIR}/launchctl.log" ]
 }

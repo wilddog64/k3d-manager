@@ -74,6 +74,10 @@ function deploy_observability() {
     _info "[observability] ${_rules_applied} PrometheusRule file(s) applied from ${_rules_dir}/"
   fi
 
+  if ! observability_apply_private_overlay; then
+    _warn "[observability] Private monitoring overlay failed; bring-up continues"
+  fi
+
   if ( _kubectl get application shopping-cart-rules -n cicd >/dev/null 2>&1 ); then
     _kubectl delete application shopping-cart-rules -n cicd >/dev/null \
       && _info "[observability] Removed stale shopping-cart-rules ArgoCD Application"
@@ -92,7 +96,79 @@ function deploy_observability() {
   _observability_assert_alertmanager_delivery "${_hub_context}"
 }
 
+function observability_apply_private_overlay() {
+  local _wasx=0 _status=0
+  case $- in *x*) _wasx=1; set +x ;; esac
+  _observability_load_private_overlay || _status=$?
+  (( _wasx )) && set -x
+  return "${_status}"
+}
+
+function _observability_load_private_overlay() {
+  local _overlay_dir="${K3DM_PRIVATE_OVERLAY_DIR:-${HOME}/.local/share/k3d-manager/overlay}/monitoring"
+  local _file _checked _failed=0 _i
+  local -a _files=() _documents=()
+
+  for _file in "${_overlay_dir}"/*.yaml; do
+    [[ -e "${_file}" || -L "${_file}" ]] || continue
+    if ! _checked=$(_observability_check_overlay_file "${_file}"); then
+      printf '%s: %s\n' "${_file##*/}" "${_checked}"
+      return 1
+    fi
+    _files+=("${_file##*/}")
+    _documents+=("${_checked}")
+  done
+
+  if (( ${#_files[@]} == 0 )); then
+    printf '%s\n' 'no private overlay'
+    return 0
+  fi
+
+  for (( _i = 0; _i < ${#_files[@]}; _i++ )); do
+    if printf '%s\n' "${_documents[${_i}]}" | _kubectl --context k3d-k3d-cluster apply -f - >/dev/null 2>&1; then
+      printf '%s applied\n' "${_files[${_i}]}"
+    else
+      printf '%s failed\n' "${_files[${_i}]}"
+      _failed=1
+    fi
+  done
+  return "${_failed}"
+}
+
+function _observability_check_overlay_file() {
+  local _file="$1" _json _reason
+  if [[ ! -f "${_file}" || -L "${_file}" ]]; then
+    printf '%s' 'not a normal file'
+    return 1
+  fi
+  if ! _json=$(yq eval-all -o=json -I=0 '[.]' "${_file}" 2>/dev/null); then
+    printf '%s' 'not YAML'
+    return 1
+  fi
+  _reason=$(printf '%s' "${_json}" | jq -er '
+      if type != "array" or length == 0 or any(.[]; . == null) then "empty"
+      elif any(.[]; (type != "object") or (.apiVersion != "monitoring.coreos.com/v1") or ((.kind != "Probe") and (.kind != "PrometheusRule"))) then "kind not allowed"
+      elif any(.[]; .metadata.namespace != "monitoring") then "wrong namespace"
+      elif any(.[]; .metadata.labels.release != "kube-prometheus-stack") then "label missing"
+      elif any(.[]; ((.metadata.name | type) != "string") or (.metadata.name == "")) then "name missing"
+      elif any(.[]; .kind == "Probe" and (((.spec.jobName | type) != "string") or (.spec.jobName == "") or (.spec.jobName | contains("blackbox")))) then "job name not allowed"
+      else "ok" end' 2>/dev/null) || _reason='not YAML'
+  if [[ "${_reason}" != 'ok' ]]; then
+    printf '%s' "${_reason}"
+    return 1
+  fi
+  printf '%s' "${_json}" | jq -r '.[] | tojson | "---\n" + .' 2>/dev/null
+}
+
 function _observability_apply_alertmanager_config() {
+  local _wasx=0 _status=0
+  case $- in *x*) _wasx=1; set +x ;; esac
+  _observability_apply_alertmanager_config_impl "$@" || _status=$?
+  (( _wasx )) && set -x
+  return "${_status}"
+}
+
+function _observability_apply_alertmanager_config_impl() {
   local _context="$1" _label="${2:-}"
   _info "[observability] Reading Alertmanager credentials from Vault..."
   local _vault_addr="http://127.0.0.1:18200"
@@ -110,9 +186,8 @@ function _observability_apply_alertmanager_config() {
         v=[d['gmail_from'],d['gmail_app_pw'],d['sms_gateway']]; all(v) or sys.exit(1); print('|'.join(v))" 2>/dev/null); then
     _am_creds=""
   fi
-  rm -f "${_vault_hdr}"
-
   if [[ -z "${_am_creds}" ]]; then
+    rm -f "${_vault_hdr}"
     _warn "[observability] Alertmanager Vault secret not found — skipping SMS config${_label}"
     _warn "[observability] Run: make alertmanager-secret to configure"
     return 1
@@ -125,27 +200,74 @@ function _observability_apply_alertmanager_config() {
   _sms_gateway="${_rest##*|}"
 
   local _am_tmpl="${SCRIPT_DIR}/etc/prometheus/alertmanager.yaml.tmpl"
-  local _am_config
+  local _am_config _slack_url="" _slack_json
   # shellcheck disable=SC2016
   _am_config=$(ALERTMANAGER_GMAIL_FROM="${_gmail_from}" \
     ALERTMANAGER_GMAIL_APP_PW="${_gmail_app_pw}" \
     ALERTMANAGER_SMS_GATEWAY="${_sms_gateway}" \
     envsubst '${ALERTMANAGER_GMAIL_FROM} ${ALERTMANAGER_GMAIL_APP_PW} ${ALERTMANAGER_SMS_GATEWAY}' \
-    < "${_am_tmpl}")
+    < "${_am_tmpl}") || _am_config=""
+  if [[ -z "${_am_config}" ]]; then
+    rm -f "${_vault_hdr}"
+    _warn "[observability] Alertmanager config could not be rendered${_label}; the old one stays"
+    return 1
+  fi
+  if [[ "${_context}" == 'k3d-k3d-cluster' ]]; then
+    local _slack_block_tmpl _slack_block _with_slack
+    if _slack_json=$(curl -sf \
+        --header "@${_vault_hdr}" \
+        "${_vault_addr}/v1/secret/data/k3d-manager/alertmanager-slack" 2>/dev/null); then
+      _slack_url=$(printf '%s' "${_slack_json}" | python3 -c 'import json,re,sys; d=json.load(sys.stdin).get("data",{}).get("data",{}); v=d.get("url", ""); sys.stdout.write(v) if isinstance(v,str) and re.fullmatch(r"https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+", v, flags=re.ASCII) else sys.exit(1)' 2>/dev/null || true)
+    fi
+    if [[ -z "${_slack_url}" ]]; then
+      _warn "[observability] Vault secret secret/k3d-manager/alertmanager-slack missing or invalid; critical and urgent alerts will use mail and text message only"
+    else
+      _slack_block_tmpl="${SCRIPT_DIR}/etc/prometheus/alertmanager-urgent-slack.yaml.tmpl"
+      # shellcheck disable=SC2016
+      _slack_block=$(ALERTMANAGER_SLACK_URL="${_slack_url}" envsubst '${ALERTMANAGER_SLACK_URL}' < "${_slack_block_tmpl}") || _slack_block=""
+      _with_slack=$(ALERTMANAGER_SLACK_BLOCK="${_slack_block}" python3 -c 'import os,sys; config=sys.stdin.read(); marker="    # slack for urgent alerts"; block=os.environ["ALERTMANAGER_SLACK_BLOCK"]; count=config.count(marker); candidate=config.replace(marker, block) if count == 2 else ""; sys.stdout.write(candidate) if candidate.count("slack_configs:") == 2 and marker not in candidate else sys.exit(1)' <<< "${_am_config}") || _with_slack=""
+      if [[ -n "${_with_slack}" ]]; then
+        _am_config="${_with_slack}"
+      else
+        _warn "[observability] The Slack block could not be rendered; critical and urgent alerts will use mail and text message only"
+      fi
+    fi
+  fi
+  rm -f "${_vault_hdr}"
   local _am_tmpfile
   _am_tmpfile=$(mktemp)
   printf '%s' "${_am_config}" > "${_am_tmpfile}"
-  _kubectl create secret generic alertmanager-smtp-secret \
+  if ! _kubectl create secret generic alertmanager-smtp-secret \
     --context "${_context}" \
     -n monitoring \
     --from-file=alertmanager.yaml="${_am_tmpfile}" \
-    --dry-run=client -o yaml | _kubectl apply --context "${_context}" -f - >/dev/null
+    --dry-run=client -o yaml | _kubectl apply --context "${_context}" -f - >/dev/null; then
+    rm -f "${_am_tmpfile}"
+    _warn "[observability] Alertmanager config secret was NOT applied${_label} (${_context}); the old one stays"
+    return 1
+  fi
   rm -f "${_am_tmpfile}"
   _info "[observability] Alertmanager config secret applied${_label} (${_context})"
 }
 
 function observability_alertmanager_config() {
-  _observability_apply_alertmanager_config "k3d-k3d-cluster"
+  if (( $# > 1 )); then
+    _err "[observability] alertmanager config context must be k3d-k3d-cluster or ubuntu-hostinger"
+    return 2
+  fi
+  local _requested_context="${1:-k3d-k3d-cluster}"
+  case "${_requested_context}" in
+    ''|k3d-k3d-cluster)
+      _observability_apply_alertmanager_config "k3d-k3d-cluster"
+      ;;
+    ubuntu-hostinger)
+      _observability_apply_alertmanager_config "ubuntu-hostinger" " on Hostinger"
+      ;;
+    *)
+      _err "[observability] alertmanager config context must be k3d-k3d-cluster or ubuntu-hostinger"
+      return 2
+      ;;
+  esac
 }
 
 function _observability_seed_grafana_if_absent() {

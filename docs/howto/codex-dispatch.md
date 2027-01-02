@@ -4,7 +4,38 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 `bin/k3dm-codex-dispatch` gives each spec a separate worktree and task branch. Run it from a clean, pushed release branch:
 
+Projects named in `scripts/etc/projects-isolated.list` use a shallow single branch clone with no
+remote. The list must name registered projects, and the operator's
+`~/.config/k3d-manager/isolated-markers.list` must exist, be owner-only, and contain at least one
+marker. Each marker is checked against every tracked file in the newest commit; a hit stops the
+dispatch and reports the file and marker line number without printing the marker text. The same
+isolation profile is probed before start and every resume, with a no-sandbox positive control and a
+30 second limit. Listed projects require `--agent codex`; network access is refused.
+
+Isolation shuts off older history and files outside the clone. The worker can read every file in
+the newest commit, so that commit must not contain anything the worker must not see. The commit
+must be pushed to GitHub before dispatch because the isolated clone is created from the origin.
+Landing imports the one task commit into the registered checkout, runs the usual landing checks in
+a temporary linked worktree, and removes the clone only after a successful landing.
+
+Commits in the clone use the hooks of the approved commit, kept in the run directory where the worker
+cannot write. A commit that changes the hooks directory is never landed, with any option.
+
 Dispatched Codex workers ignore saved Codex rules and cannot ask to leave the sandbox. Tests that need Docker, the cluster, or the Keychain are run by the verifier.
+
+Specs, plans, bugs and issues for a private project belong in that project's repository from the first line. When a document in this repository mentions a listed project in its filename or first heading, add a header line `**Belongs here:** <reason>` with at least three words explaining why the document belongs here. New ideas rows use the same line in the row. The pre-commit check reads `scripts/etc/projects-private.list`; keep each repository name and its aliases there. Project names elsewhere in a document's body are allowed.
+
+## Approval before start
+
+`start` looks in the chat logs for a plain yes of the operator to a question that showed the code of the checks:
+
+```bash
+make approval-code SPEC=docs/bugs/<file>.md                            # a spec of k3d-manager
+make approval-code SPEC=<path> NAME=<project>:docs/bugs/<file>.md      # a spec of another project
+```
+
+Put the code in the question; the next message must be the yes. The name is part of the code: with `NAME=k3d-manager:...` for
+a spec of k3d-manager the code is a wrong one and `start` refuses. A change of the checks gives a new code and needs a new yes.
 
 ## Prior-art lookup at start
 
@@ -300,6 +331,13 @@ non-k3d-manager project. Ledger events for these tasks carry `project`; verify, 
 abandon find the task's version from the ledger. `status` lists project tasks, and `open` tags each row with
 its project, filters with `--project` and prints only the number with `--count`. `--project k3d-manager`,
 or no `--project`, behaves as before.
+
+For an isolated clone, run tests only after reviewing the whole diff and always through
+`bin/k3dm-codex-dispatch clone-tools --slug SLUG [--version VERSION] -- COMMAND ...`. This removes
+ignored files from the clone, restores the tools listed in `scripts/etc/clone-tools.list` from the
+registered checkout after checking their digests, then runs the command in the clone. Commits do the
+same cleanup and restoration automatically before the registered pre-commit hook runs. A project
+without a tool entry still gets ignored-file cleanup before its commit or command.
 
 Dispatch start events snapshot spec complexity from the spec as it exists at dispatch: entries in
 `## Files` and the `must`, `must_not`, and `evidence` item counts in `## Acceptance`, including live

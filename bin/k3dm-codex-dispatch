@@ -8,6 +8,13 @@ _dispatch_repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 [[ -n "${_dispatch_repo_root}" ]] || _dispatch_repo_root="$(cd "${_dispatch_script_dir}/.." && pwd)"
 # shellcheck source=/dev/null
 source "${_dispatch_script_dir}/../scripts/lib/system.sh"
+if [[ -f "${_dispatch_script_dir}/../scripts/lib/dispatch_isolation.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "${_dispatch_script_dir}/../scripts/lib/dispatch_isolation.sh"
+else
+  _dispatch_isolated_project() { echo "isolation helpers are missing" >&2; return 2; }
+  _dispatch_isolation_profile() { return 1; }
+fi
 _dispatch_worktree_root="${K3DM_WORKTREE_ROOT:-${HOME}/.local/share/k3d-manager/worktrees}"
 _dispatch_event_repo="k3d-manager"
 _dispatch_spec_tmp=""
@@ -410,7 +417,7 @@ _dispatch_codex_usage() {
 
 _dispatch_worker() {
   local operation="$1" worktree="$2" run="$3" version="$4" slug="$5" network="$6" n="${7:-}" session_id="${8:-}" agent="${9:-codex}" model="${10:-}" model_source="${11:-inherited}"
-  local -a state_vars
+  local -a state_vars isolated_policy=()
   local run_number="${n:-1}" round_base
   _dispatch_write_start_marker "$run" || { _dispatch_log "$run" "could not write worker start marker"; return 125; }
   state_vars=(
@@ -422,6 +429,14 @@ _dispatch_worker() {
   [[ "$agent" != agy ]] || state_vars+=("K3DM_DISPATCH_SLUG=$slug")
   local -a codex_policy=(--ignore-rules -c 'approval_policy="never"')
   local -a clean_runner=("$_dispatch_clean_env" --)
+  if [[ -f "$run/isolation" && "$agent" == codex ]]; then
+    local isolation_profile isolation_default isolation_files
+    isolation_profile="$(_dispatch_isolation_profile "$worktree" "$run/state" "$run/spec.md")" || return 125
+    isolation_default="$(printf '%s\n' "$isolation_profile" | sed -n '1p')"
+    isolation_files="$(printf '%s\n' "$isolation_profile" | sed -n '2p')"
+    isolated_policy=(-c "$isolation_default" -c "$isolation_files")
+    clean_runner+=(/usr/bin/env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1)
+  fi
   cd "$worktree" || { _dispatch_log "$run" "could not enter worker worktree"; return 125; }
   round_base="$(git -C "$worktree" rev-parse HEAD)" || { _dispatch_log "$run" "could not read worker round base"; return 125; }
   set +e
@@ -432,7 +447,10 @@ _dispatch_worker() {
       env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions >"$run/agy.log" 2>&1
     fi
   elif [[ "$operation" == start ]]; then
-    if (( network )); then
+    if [[ -f "$run/isolation" ]]; then
+      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" ${isolated_policy[@]+"${isolated_policy[@]}"} -m "$model" -C "$worktree" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1
+      else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" ${isolated_policy[@]+"${isolated_policy[@]}"} -C "$worktree" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
+    elif (( network )); then
       if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1
       else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
     else
@@ -442,6 +460,9 @@ _dispatch_worker() {
   elif (( network )); then
     if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
     else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
+  elif [[ -f "$run/isolation" ]]; then
+    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" ${isolated_policy[@]+"${isolated_policy[@]}"} -m "$model" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
+    else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" ${isolated_policy[@]+"${isolated_policy[@]}"} -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
   else
     if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
     else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
@@ -501,6 +522,7 @@ Usage:
   bin/k3dm-codex-dispatch stalled [--live]
   bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count | --json]
   bin/k3dm-codex-dispatch land --slug SLUG [--version vX.Y.Z] (--test CMD|--no-test) [--landing-actor ACTOR] [--landing-model VENDOR/MODEL] [--review-pending] [--allow-out-of-scope] [--allow-instruction-files]
+  bin/k3dm-codex-dispatch clone-tools --slug SLUG [--version V] [-- COMMAND ...]
   bin/k3dm-codex-dispatch resume --slug SLUG [--version vX.Y.Z] --prompt-file PATH --reason continue_prompt|clarification|correction|other [--model ID] [--coordinator VENDOR/MODEL]
   bin/k3dm-codex-dispatch handoff --slug SLUG [--version vX.Y.Z] --acting-coordinator VENDOR/MODEL [--reason ENUM] [--provenance declared|runtime-reported]
   bin/k3dm-codex-dispatch verify --slug SLUG [--version vX.Y.Z] --result pass|fail [--evidence FILE] [--tokens N] [--verifier NAME]
@@ -1082,7 +1104,7 @@ _dispatch_release_ref() {
 }
 
 _dispatch_start() {
-  local spec="" project_spec=0 requested_project="" spec_path="" spec_file="" project_commit="" project_blob="" tree_line="" checkout_spec="" checkout_blob="" recorded_spec="" slug="" parent="" role="" overlap_reason="" overlap_json="" overlap_set=0 network=0 rel version head remote spec_base worktree run state_dir arg network_slug agent=codex model="" model_source=inherited available_models repo="" target="" repo_name="" task_repo manager_git task_git project="" explicit_version="" project_scheme="" project_path="" coordinator="" coordinator_vendor="" coordinator_model="" coordinator_source=declared primary_coordinator="" primary_vendor=unknown primary_model=unknown primary_source="" primary_identity_json
+  local spec="" project_spec=0 requested_project="" spec_path="" spec_file="" project_commit="" project_blob="" tree_line="" checkout_spec="" checkout_blob="" recorded_spec="" slug="" parent="" role="" overlap_reason="" overlap_json="" overlap_set=0 network=0 rel version head remote spec_base worktree run state_dir arg network_slug agent=codex model="" model_source=inherited available_models repo="" target="" repo_name="" task_repo manager_git task_git project="" explicit_version="" project_scheme="" project_path="" isolated=0 coordinator="" coordinator_vendor="" coordinator_model="" coordinator_source=declared primary_coordinator="" primary_vendor=unknown primary_model=unknown primary_source="" primary_identity_json
   while (($#)); do
     case "$1" in
       --spec) (($# >= 2)) || _dispatch_error "--spec requires a path"; spec="$2"; shift 2 ;;
@@ -1131,6 +1153,46 @@ _dispatch_start() {
       repo="$project_path"
     fi
   elif [[ -n "$explicit_version" ]]; then _dispatch_error "--version requires a non-k3d-manager --project"; fi
+  if [[ -z "$project" ]]; then
+    local registry_names candidate candidate_path candidate_root task_root foreign_checkout=0 candidate_isolated_rc=0
+    if [[ -n "$repo" ]]; then
+      task_root="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || _dispatch_error "--repo must be a git checkout"
+    else
+      task_root="$_dispatch_repo_root"
+    fi
+    registry_names=""
+    # The tool's own repository is never a listed project; every other checkout is looked up.
+    if [[ "$task_root" != "$(cd "$_dispatch_script_dir/.." && pwd -P)" ]]; then
+      registry_names="$(_dispatch_project_names)" || _dispatch_error "invalid project registry"
+    fi
+    while IFS= read -r candidate; do
+      [[ -n "$candidate" && "$candidate" != k3d-manager ]] || continue
+      candidate_path="$(_dispatch_project_field "$candidate" path 2>/dev/null || true)"
+      case "$candidate_path" in \~|\~/*) candidate_path="${HOME}${candidate_path#\~}" ;; .) candidate_path="$_dispatch_repo_root" ;; esac
+      candidate_root="$(git -C "$candidate_path" rev-parse --show-toplevel 2>/dev/null || true)"
+      if [[ -n "$candidate_root" && "$candidate_root" == "$task_root" ]]; then
+        foreign_checkout=1
+        candidate_isolated_rc=0
+        _dispatch_isolated_project "$candidate" || candidate_isolated_rc=$?
+        (( candidate_isolated_rc != 2 )) || _dispatch_error "invalid isolation list for project $candidate"
+        (( candidate_isolated_rc != 0 )) || _dispatch_error "listed project $candidate requires --project"
+      fi
+    done <<<"$registry_names"
+    if [[ -n "$repo" && "$task_root" != "$_dispatch_repo_root" && "$foreign_checkout" == 0 ]]; then foreign_checkout=1; fi
+    if (( foreign_checkout )) && [[ -n "$repo" ]]; then
+      _dispatch_isolated_project __k3dm_not_a_project__ || { local isolated_rc=$?; (( isolated_rc == 1 )) || _dispatch_error "invalid isolation list"; }
+    fi
+  fi
+  if [[ -n "$project" ]]; then
+    if _dispatch_isolated_project "$project"; then isolated=1
+    else
+      local isolated_rc=$?
+      (( isolated_rc == 1 )) || _dispatch_error "invalid isolation list for project $project"
+    fi
+  fi
+  (( isolated == 0 || network == 0 )) || _dispatch_error "--network is refused for isolated project $project"
+  (( isolated == 0 )) || [[ "$agent" == codex ]] || _dispatch_error "isolated project requires --agent codex"
+  (( isolated == 0 || project_spec == 1 )) || _dispatch_error "isolated project spec must use PROJECT:PATH"
   [[ -z "$explicit_version" || "$explicit_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || _dispatch_error "invalid version: $explicit_version"
   if [[ -z "$coordinator" && -n "${K3DM_COORDINATOR:-}" ]]; then
     coordinator="$K3DM_COORDINATOR"
@@ -1214,9 +1276,9 @@ _dispatch_start() {
     else version="$(_dispatch_project_field "$project" branch)"; fi
   fi
   (( project_spec )) || { [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"; spec_file="$_dispatch_repo_root/$spec"; }
-  local spec_intent_output spec_intent_rc
+  local spec_intent_output spec_intent_rc approval_output
   recorded_spec="$spec"; (( project_spec == 0 )) || recorded_spec="$project:$spec"
-  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$spec_file" 2>&1)"; then
+  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$spec_file" --name "$recorded_spec" 2>&1)"; then
     :
   else
     spec_intent_rc=$?
@@ -1226,6 +1288,12 @@ _dispatch_start() {
     fi
     spec_intent_output="${spec_intent_output//"$spec_file"/$recorded_spec}"
     _dispatch_error "spec-intent checker failed (rc ${spec_intent_rc}): ${spec_intent_output}"
+  fi
+  approval_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" find "$spec_file" --name "$recorded_spec" 2>/dev/null || true)"
+  if [[ -n "$approval_output" ]]; then
+    printf '[codex-dispatch] approval source: %s\n' "$approval_output"
+  elif grep -qi '^\*\*Intent approved:\*\* *standing approval,' "$spec_file"; then
+    printf '[codex-dispatch] standing approval; files: %s\n' "$(_dispatch_spec_files <"$spec_file" | paste -sd ', ' -)"
   fi
   if (( ! project_spec )); then
     git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1 || _dispatch_error "spec is not tracked: $spec"
@@ -1311,11 +1379,27 @@ PYOVERLAP
   worktree="$_dispatch_worktree_root/$version/$slug"; run="$_dispatch_worktree_root/$version/$slug.run"
   [[ ! -e "$worktree" ]] || _dispatch_error "worktree path already exists: $worktree"
   [[ ! -e "$run" ]] || _dispatch_error "run path already exists: $run"
+  if (( isolated )); then
+    [[ -f "${HOME}/.config/k3d-manager/isolated-markers.list" ]] || _dispatch_error "isolated marker list is missing"
+    local hooks_path
+    hooks_path="$(git -C "$task_repo" config --get core.hooksPath || true)"
+    [[ "$hooks_path" != /* ]] || _dispatch_error "isolated project has an absolute core.hooksPath"
+  fi
   if (( network )) && network_slug="$(_dispatch_network_task_running "$version")"; then
     _dispatch_error "network task $network_slug is still running; only one networked task at a time"
   fi
   mkdir -p "$_dispatch_worktree_root/$version"
-  if [[ -n "$repo" ]]; then
+  if (( isolated )); then
+    local clone_origin
+    remote="$head"
+    clone_origin="$(git -C "$task_repo" remote get-url origin)"
+    case "$clone_origin" in /*) clone_origin="file://$clone_origin" ;; esac
+    git clone --depth 1 --single-branch --no-tags --branch "$target" "$clone_origin" "$worktree" >/dev/null 2>&1 || _dispatch_error "could not create isolated shallow clone"
+    [[ "$(git -C "$worktree" rev-parse HEAD)" == "$head" ]] || { rm -rf "$worktree"; _dispatch_error "isolated clone tip differs from approved spec commit"; }
+    git -C "$worktree" checkout -b "task/$version/$slug" >/dev/null 2>&1 || { rm -rf "$worktree"; _dispatch_error "could not create isolated task branch"; }
+    git -C "$worktree" branch -D "$target" >/dev/null 2>&1 || { rm -rf "$worktree"; _dispatch_error "could not remove isolated checkout branch"; }
+    git -C "$worktree" remote remove origin || { rm -rf "$worktree"; _dispatch_error "could not remove isolated clone remote"; }
+  elif [[ -n "$repo" ]]; then
     remote="${project_commit:-$(git -C "$task_repo" rev-parse "origin/$target")}"
     git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "$remote" >/dev/null
   else
@@ -1340,6 +1424,16 @@ PYOVERLAP
     printf '%s\n' "$_dispatch_repo_root" >"$run/repo"
     printf '%s\n' "$rel" >"$run/target"
     printf '%s\n' "$repo_name" >"$run/repo-name"
+  fi
+  if (( isolated )); then
+    : >"$run/isolation"
+    _dispatch_isolated_hooks_pin "$worktree" "$run" "$hooks_path" || { rm -rf "$worktree" "$run"; _dispatch_error "could not pin the hooks of the isolated clone"; }
+    _dispatch_isolated_clone_valid "$worktree" "$run" "$slug" "$version" || { rm -rf "$worktree" "$run"; _dispatch_error "isolated clone shape check failed"; }
+    _dispatch_isolated_markers_check "$worktree" || { rm -rf "$worktree" "$run"; _dispatch_error "isolated tip marker check failed"; }
+    _dispatch_isolated_probe "$worktree" "$task_repo" "$state_dir" "$run/spec.md" "$_dispatch_worktree_root" || {
+      rm -rf "$worktree" "$run"
+      _dispatch_error "isolation probe failed; worker was not started"
+    }
   fi
   _dispatch_event_repo="$repo_name"
   local spec_stats_json stats_args=()
@@ -1613,8 +1707,16 @@ _dispatch_status() {
   done
 }
 
+_dispatch_land_isolated_cleanup() {
+  local repo="${_dispatch_land_isolated_repo:-}" task="${_dispatch_land_isolated_task:-}" branch="${_dispatch_land_isolated_branch:-}" clone="${_dispatch_land_isolated_clone:-}"
+  [[ -n "$repo" ]] || return 0
+  if [[ -n "$task" && -d "$task" ]]; then git -C "$repo" worktree remove --force "$task" >/dev/null 2>&1 || true; fi
+  if [[ -n "$branch" ]] && git -C "$repo" show-ref --verify --quiet "refs/heads/$branch"; then git -C "$repo" branch -D "$branch" >/dev/null 2>&1 || true; fi
+  if [[ "${_dispatch_land_isolated_success:-0}" == 1 && -n "$clone" ]]; then rm -rf "$clone"; fi
+}
+
 _dispatch_land() {
-  local slug="" explicit_version="" superseding_count=0 allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
+  local slug="" explicit_version="" superseding_count=0 allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status isolated=0 isolated_clone="" imported_branch=""
   local -a superseding=()
   local _landing_parts=""
   while (($#)); do
@@ -1646,6 +1748,7 @@ _dispatch_land() {
   (( test_set + no_test == 1 )) || _dispatch_error "land requires exactly one of --test CMD or --no-test"
   rel="$(_dispatch_release_branch)"; if [[ -n "$explicit_version" ]]; then version="$explicit_version"; [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || _dispatch_error "invalid version"; else version="$(_dispatch_resolve_version "$slug")"; fi; _dispatch_task_paths "$version" "$slug"; task="$_dispatch_task_dir"; run="$_dispatch_run_dir"
   [[ -d "$task" ]] || _dispatch_error "worktree does not exist: $task"
+  [[ ! -f "$run/isolation" ]] || { isolated=1; isolated_clone="$task"; }
   repo_path="$(cat "$run/repo" 2>/dev/null || printf '%s' "$_dispatch_repo_root")"
   target="$(cat "$run/target" 2>/dev/null || printf '%s' "$rel")"
   [[ -n "$target" ]] || target="$rel"
@@ -1689,7 +1792,13 @@ _dispatch_land() {
     _dispatch_schedule_metrics
     _dispatch_error "hidden text scanner failed"
   fi
-  [[ "$(git -C "$task" rev-list --count "origin/$target..HEAD")" -gt 0 ]] || _dispatch_error "task branch has no commits ahead of origin/$target"
+  if (( isolated )); then
+    [[ "$(git -C "$task" rev-list --count "$base..HEAD")" == 1 ]] || _dispatch_error "isolated clone must contain exactly one new commit"
+    [[ "$(git -C "$task" rev-parse HEAD^ 2>/dev/null || true)" == "$base" ]] || _dispatch_error "isolated commit parent differs from recorded base"
+    _dispatch_isolated_hooks_unchanged "$task" "$base" "$(git -C "$repo_path" config --get core.hooksPath || true)" || _dispatch_error "isolated commit changes the hooks directory; the operator must look at it"
+  else
+    [[ "$(git -C "$task" rev-list --count "origin/$target..HEAD")" -gt 0 ]] || _dispatch_error "task branch has no commits ahead of origin/$target"
+  fi
   for prior_run in "$_dispatch_worktree_root/$version"/*.run; do
     [[ -f "$prior_run/landed" ]] || continue
     prior_slug="$(basename "$prior_run" .run)"
@@ -1754,6 +1863,24 @@ _dispatch_land() {
     fi
     target_count="$(git -C "$repo_path" rev-list --count "$base..$target_sha")"
     echo "target moved: +$target_count commits since dispatch ($base..$target_sha)"
+  fi
+  if (( isolated )); then
+    local isolated_commit landing_task="$run/land"
+    isolated_commit="$(git -C "$isolated_clone" rev-parse HEAD)"
+    imported_branch="task/$version/$slug"
+    [[ ! -e "$landing_task" ]] || _dispatch_error "landing worktree already exists: $landing_task"
+    git -C "$repo_path" fetch "file://$isolated_clone" "$isolated_commit:refs/heads/$imported_branch" >/dev/null 2>&1 || _dispatch_error "could not import isolated task commit"
+    if ! git -C "$repo_path" worktree add "$landing_task" "$imported_branch" >/dev/null 2>&1; then
+      git -C "$repo_path" branch -D "$imported_branch" >/dev/null 2>&1 || true
+      _dispatch_error "could not create isolated landing worktree"
+    fi
+    task="$landing_task"
+    _dispatch_land_isolated_repo="$repo_path"
+    _dispatch_land_isolated_task="$task"
+    _dispatch_land_isolated_branch="$imported_branch"
+    _dispatch_land_isolated_clone="$isolated_clone"
+    _dispatch_land_isolated_success=0
+    trap '_dispatch_land_isolated_cleanup; _dispatch_release_land_lock "${_dispatch_land_lock_path}"' EXIT
   fi
   if ! git -C "$task" rebase "$target_sha" >/dev/null; then
     _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason rebase '.["reason"]=$reason'
@@ -1859,6 +1986,7 @@ _dispatch_land() {
   git -C "$repo_path" worktree remove "$task"
   git -C "$repo_path" branch --unset-upstream "task/$version/$slug" 2>/dev/null || true
   git -C "$repo_path" branch -d "task/$version/$slug" >/dev/null; : >"$run/landed"
+  (( isolated == 0 )) || _dispatch_land_isolated_success=1
   _dispatch_mark_plan_landed "$run" "$land_commit" "$repo_path" || true
   echo "landed: $slug"; echo "push: git -C $repo_path push origin $target && make hub-sync"
 }
@@ -2070,6 +2198,19 @@ _dispatch_resume() {
     _dispatch_error "Codex is still running"
   fi
   agent="$(cat "$run/agent" 2>/dev/null || echo codex)"
+  local task_project isolation_rc=0
+  task_project="$(cat "$run/project" 2>/dev/null || true)"
+  if [[ -n "$task_project" && "$task_project" != k3d-manager ]]; then
+    _dispatch_isolated_project "$task_project" || isolation_rc=$?
+    (( isolation_rc != 2 )) || _dispatch_error "invalid isolation list for project $task_project"
+    (( isolation_rc != 0 )) || [[ -f "$run/isolation" ]] || _dispatch_error "isolated run is missing its isolation record; abandon and start again"
+  fi
+  if [[ -f "$run/isolation" ]]; then
+    [[ "$agent" == codex && ! -f "$run/network" ]] || _dispatch_error "isolated project requires Codex without --network"
+    _dispatch_isolated_clone_valid "$task" "$run" "$slug" "$version" || _dispatch_error "isolated clone changed shape; abandon and start again"
+    _dispatch_isolated_markers_check "$task" || _dispatch_error "isolated marker list or tip check failed"
+    _dispatch_isolated_probe "$task" "$(cat "$run/repo")" "$run/state" "$run/spec.md" "$_dispatch_worktree_root" || _dispatch_error "isolation probe failed; worker was not started"
+  fi
   if [[ -z "$model" ]]; then model="$(cat "$run/model" 2>/dev/null || true)"; model_source=inherited
   else
     [[ "$agent" != agy ]] || _dispatch_error "--model is not supported for agy resume"
@@ -2154,7 +2295,10 @@ PYCHECK
 
 _dispatch_abandon_remove() {
   local repo_path="$1" version="$2" slug="$3" task_dir="$4"
-  if [[ -d "$task_dir" ]]; then
+  if [[ -f "$_dispatch_worktree_root/$version/$slug.run/isolation" ]]; then
+    rm -rf "$task_dir"
+    return 0
+  elif [[ -d "$task_dir" ]]; then
     git -C "$repo_path" worktree remove --force "$task_dir"
   else
     echo "missing worktree: $task_dir"
@@ -2299,6 +2443,11 @@ _dispatch_close() {
     if [[ -d "$_dispatch_task_dir" ]]; then
       status="$(git -C "$_dispatch_task_dir" status --porcelain)" || _dispatch_error "worktree has uncommitted changes: $_dispatch_task_dir"
       [[ -z "$status" ]] || _dispatch_error "worktree has uncommitted changes: $_dispatch_task_dir"
+      [[ ! -f "$_dispatch_run_dir/isolation" || -s "$_dispatch_run_dir/base" ]] || _dispatch_error "isolated clone has no recorded base: $_dispatch_task_dir"
+      if [[ -f "$_dispatch_run_dir/isolation" ]]; then
+        status="$(git -C "$_dispatch_task_dir" rev-list --count "$(<"$_dispatch_run_dir/base")..HEAD" 2>/dev/null)" || _dispatch_error "isolated clone cannot be compared with its base: $_dispatch_task_dir"
+        [[ "$status" == 0 ]] || _dispatch_error "isolated clone has changes that are not landed: $_dispatch_task_dir"
+      fi
     fi
     _dispatch_abandon_remove "$repo_path" "$version" "$slug" "$_dispatch_task_dir"
     removed=true
@@ -2343,6 +2492,11 @@ _dispatch_prune() {
       reason=""; cherry=""
       if ! release="$(_dispatch_release_ref "k3d-manager-$version")"; then
         reason="no release branch"
+      elif [[ -f "$run_dir/isolation" && -d "$path" && ! -s "$run_dir/base" ]]; then
+        reason="missing recorded base"
+      elif [[ -f "$run_dir/isolation" && -d "$path" ]] &&
+           [[ "$(git -C "$path" rev-list --count "$(<"$run_dir/base")..HEAD" 2>/dev/null || echo 1)" -gt 0 ]]; then
+        reason="unapplied commits"
       elif git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch" &&
            ! cherry="$(git -C "$_dispatch_repo_root" cherry "$release" "$branch" 2>/dev/null)"; then
         reason="its commits could not be compared"
@@ -2358,7 +2512,11 @@ _dispatch_prune() {
         echo "keep: $version/$slug ($reason)"
         ((kept += 1))
       elif (( yes )); then
-        if [[ -d "$path" ]]; then git -C "$_dispatch_repo_root" worktree remove "$path" || { echo "keep: $version/$slug (uncommitted changes)"; ((kept += 1)); continue; }; fi
+        if [[ -d "$path" ]]; then
+          if [[ -f "$run_dir/isolation" ]]; then rm -rf "$path"
+          else git -C "$_dispatch_repo_root" worktree remove "$path" || { echo "keep: $version/$slug (uncommitted changes)"; ((kept += 1)); continue; }
+          fi
+        fi
         if git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch"; then git -C "$_dispatch_repo_root" branch -D "$branch" >/dev/null; fi
         echo "pruned: $version/$slug"
         ((pruned += 1))
@@ -2370,6 +2528,25 @@ _dispatch_prune() {
   fi
   if (( yes )); then git -C "$_dispatch_repo_root" worktree prune; fi
   echo "pruned: $pruned kept: $kept"
+}
+
+_dispatch_clone_tools_command() {
+  local slug='' version='' arg
+  while (($#)); do
+    arg="$1"; shift
+    case "$arg" in
+      --slug) (($#)) || _dispatch_error "clone-tools requires a slug"; slug="$1"; shift ;;
+      --version) (($#)) || _dispatch_error "clone-tools requires a version"; version="$1"; shift ;;
+      --)
+        [[ -n "$slug" ]] || _dispatch_error "clone-tools requires --slug"
+        [[ -n "$version" ]] || version="$(_dispatch_resolve_version "$slug")"
+        _dispatch_clone_tools "$slug" "$version" "$@"; return $? ;;
+      *) _dispatch_error "unknown clone-tools option: $arg" ;;
+    esac
+  done
+  [[ -n "$slug" ]] || _dispatch_error "clone-tools requires --slug"
+  [[ -n "$version" ]] || version="$(_dispatch_resolve_version "$slug")"
+  _dispatch_clone_tools "$slug" "$version"
 }
 
 main() {
@@ -2391,6 +2568,7 @@ main() {
     stalled) shift; (($# <= 1)) || _dispatch_error "stalled accepts at most one option"; _dispatch_stalled "${1:-}" ;;
     status) shift; (($# <= 1)) || _dispatch_error "status accepts at most one slug"; _dispatch_status "${1:-}" ;;
     land) shift; _dispatch_land "$@" ;;
+    clone-tools) shift; _dispatch_clone_tools_command "$@" ;;
     resume) shift; _dispatch_resume "$@" ;;
     handoff) shift; _dispatch_handoff "$@" ;;
     verify) shift; _dispatch_verify "$@" ;;

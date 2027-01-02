@@ -566,7 +566,6 @@ def _smoke_unreachable_detail(url, exc):
 def _smoke_test_services(retries=None, provider=None, quick=False):
     """HTTP smoke test for each service. Returns list of (name, ok, detail) tuples."""
     import ssl
-    import time
     _retries = retries if retries is not None else _SMOKE_RETRIES
     provider = _resolve_provider(provider)
     app_context = _provider_context(provider)
@@ -582,6 +581,9 @@ def _smoke_test_services(retries=None, provider=None, quick=False):
         keycloak_url = "http://keycloak.shopping-cart.local/health/live"
 
     results = []
+    part_times = {}
+    _health_started = time.monotonic()
+    _part_started = _health_started
     if provider == "k3s-hostinger":
         argocd_health_url = "https://argocd.3ai-talk.org/healthz"
         prometheus_ready_url = "https://prometheus.3ai-talk.org/-/ready"
@@ -671,7 +673,9 @@ def _smoke_test_services(retries=None, provider=None, quick=False):
                     results[_i] = ("Pushgateway", None,
                                    f"not deployed (no pushgateway pod on {app_context})")
                 break
+    part_times["endpoints"] = time.monotonic() - _part_started
 
+    _part_started = time.monotonic()
     # Product catalog: verify at least one product has a non-empty imageUrl.
     # This request follows the same retry contract as the health endpoints;
     # during tunnel/node recovery a transient 502 must not become a false
@@ -698,11 +702,17 @@ def _smoke_test_services(retries=None, provider=None, quick=False):
             break
         time.sleep(_SMOKE_RETRY_SLEEP)
     results.append(("Product images", _products_ok, _products_detail))
+    part_times["products"] = time.monotonic() - _part_started
 
+    _part_started = time.monotonic()
     results.extend(_eso_health_results(app_context))
+    part_times["eso"] = time.monotonic() - _part_started
+    _part_started = time.monotonic()
     if app_context != "k3d-k3d-cluster":
         results.extend(_eso_health_results("k3d-k3d-cluster", "Hub "))
+    part_times["hub_eso"] = time.monotonic() - _part_started
 
+    _part_started = time.monotonic()
     # Data-layer StatefulSet readiness for the active app cluster — uses posix_spawn, safe after NEF load
     _dl_ns_out, _dl_ns_timeout = _posix_spawn_capture(
         ["kubectl", "get", "namespace", "shopping-cart-data",
@@ -735,7 +745,16 @@ def _smoke_test_services(retries=None, provider=None, quick=False):
             else f"{len(_dl_not_ready)} not ready: {', '.join(_dl_not_ready[:2])}"
         )
         results.append(("Data layer", _dl_ok, _dl_detail))
+    part_times["data_layer"] = time.monotonic() - _part_started
 
+    _part_started = time.monotonic()
     results.extend(_smoke_test_logins(provider, app_context))
+    part_times["logins"] = time.monotonic() - _part_started
+
+    total = time.monotonic() - _health_started
+    if total > 60:
+        from webhook.log import get_logger
+        fields = " ".join(f"{name}={seconds:.0f}" for name, seconds in part_times.items())
+        get_logger("webhook.smoke").warning("health report slow total=%.0f %s", total, fields)
 
     return results

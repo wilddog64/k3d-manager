@@ -255,16 +255,18 @@ Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
 Operator, 2026-12-22: "I think we can auto approvel small changes to remove my burdon?", then "yes" to "Do you approve this standing approval for
 small changes as a rule in the k3d-manager instructions?"
 
-A change is **small** only when all four points hold:
+A change is **small** only when all five points hold:
 
 1. It is code, tests or documents in a branch, and one commit can undo it.
 2. It touches no live system: not the hub, Hostinger, the KGI computer or the operator's Macs.
 3. It contains no new choice about access, secrets, money or data loss.
 4. It repairs a recorded bug, or it is a part of an approved plan.
+5. Every file in the spec's Files table is on `scripts/etc/agents/standing-approval.list`; paths in the fixed security and gate core are never eligible.
 
 For a small change Claude approves the intents, starts the worker, verifies and lands it without a card. The spec says
 `**Intent approved:** standing approval, YYYY-MM-DD`, and `**Intent approval words:**` names the four points in one line. It never says "operator".
 Everything else stays: spec, Acceptance, red on pre-fix, verification, review, WIP limit.
+Every dispatch card shows its `checks-…` code. A yes without the code in the question is asked again. After the yes, do not write the code again before the start: a new mention counts as a new question.
 
 Claude still asks before:
 
@@ -313,6 +315,18 @@ the ref, sets the key, posts to the webhook), marked `writer`, with what happens
 Precedent: the same deploy-ref change missed the CVE promoter (`app-cve-scan.sh:514-591`), which commits pins to the
 branch its app tracks; `make hub-promote` would have discarded them
 (`docs/bugs/2026-11-10-hub-promote-discards-cve-promoter-commits.md`).
+**When it runs, and as whom (operator, 2026-12-31).** For each written thing that can be executed (a git hook, a script,
+a tool or cache that Git ignores, a build file, a scheduled job), the list also says when it runs and with whose
+rights. The writer alone does not show the risk: a write inside a sandbox looks harmless until the file runs outside
+it, later, with the operator's rights. Precedent: an ignored tool in a worker's clone, run by the verifier's tests. The
+idea came from a reader's comment on an article.
+**It also starts without a shared contract (operator, 2026-12-31, on advice of the security lead).** A spec that adds or
+changes anything executable that runs outside the context that wrote it (a git hook, a tool or cache that Git ignores, a
+build or CI file, a scheduled job) carries this list, also if no listed contract changes.
+**Higher rights need more than a list.** When the thing is written in one context and runs in another with higher rights
+(sandbox to host, worker to verifier, CI to operator), the spec has a `must_not` that this cannot be abused, or names the
+mechanism that removes it or checks its digest before it runs (`clone-tools` is this mechanism for a worker's clone). For
+everything else the list is enough.
 
 <a id="test-controls"></a>
 ### Test controls

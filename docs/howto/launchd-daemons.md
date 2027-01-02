@@ -49,6 +49,11 @@ wrongfully, redo it with `make argocd-registration`.
 
 These use `KeepAlive=true` — launchd auto-restarts them if the process exits.
 
+### `com.k3d-manager.argocd-browser-https`
+- **Lifetime:** exists only while an ACG sandbox is up on the hub; without a sandbox, use the public Argo CD name
+- **Listener:** sandbox-owned HTTPS on port 18443, relayed to local port 443
+- **Certificate:** Vault PKI; `cluster-up` and `cluster-refresh` renew it when fewer than 10 days remain and restart the listener
+
 ### `com.k3d-manager.argocd-port-forward`
 - **Cluster:** `ubuntu-k3s` (ACG EC2)
 - **Mapping:** `localhost:18080` → `svc/argocd-server:80` (namespace: `cicd`)

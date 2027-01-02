@@ -3,6 +3,13 @@
 setup() {
   source "${BATS_TEST_DIRNAME}/../test_helpers.bash"
   init_test_env
+  PLUGINS_DIR="$BATS_TEST_TMPDIR/plugins"
+  mkdir -p "$PLUGINS_DIR"
+  ln -s "${SCRIPT_DIR}/plugins/eso.sh" "$PLUGINS_DIR/eso.sh"
+  cat >"$PLUGINS_DIR/vault.sh" <<'STUB'
+_vault_configure_secret_writer_role() { return 0; }
+STUB
+  export PLUGINS_DIR
   source "${BATS_TEST_DIRNAME}/../../plugins/keycloak.sh"
   manifest="${SCRIPT_DIR}/etc/argocd/platform-ops/keycloak-credential-rotator.yaml"
   body="$(yq -r 'select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[0].args[0]' "$manifest")"
@@ -110,6 +117,33 @@ setup() {
   export -f _kubectl
   run _keycloak_apply_credential_rotator
   [ "$status" -eq 0 ]
+}
+
+@test "keycloak rotator: failed manifest apply does not write the Vault role" {
+  local role_log="$BATS_TEST_TMPDIR/failed-apply-role.log"
+  _kubectl() { return 7; }
+  _vault_configure_secret_writer_role() { printf 'called\n' >>"$role_log"; }
+  export -f _kubectl _vault_configure_secret_writer_role
+  run _keycloak_apply_credential_rotator
+  [ "$status" -eq 1 ]
+  [ ! -e "$role_log" ]
+}
+
+@test "keycloak rotator: failed Vault role reports an error" {
+  _kubectl() { return 0; }
+  _vault_configure_secret_writer_role() { return 9; }
+  _err() { printf '%s\n' "$*"; }
+  export -f _kubectl _vault_configure_secret_writer_role _err
+  run _keycloak_apply_credential_rotator
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"failed to configure Keycloak rotation Vault role"* ]]
+}
+
+@test "keycloak rotator: the Keycloak deploy stops when the rotator fails" {
+  local body
+  body="$(declare -f deploy_keycloak)"
+  [ "$(grep -c '_keycloak_apply_credential_rotator' <<<"$body")" -eq 1 ]
+  grep -Eq '_keycloak_apply_credential_rotator \|\| return 1' <<<"$body"
 }
 
 # Runs the job's own script. The stubs answer by address; the Vault write that stores the new value always fails,

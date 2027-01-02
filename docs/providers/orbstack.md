@@ -29,4 +29,4 @@ orb status                       # OrbStack daemon status
 
 ## Updating OrbStack
 
-Check for an available update with `orbctl update --check`; install it with `orbctl update`. An update restarts every hub container. Afterward, check that Vault is unsealed.
+Check for an available update with `orbctl update --check`. On the hub, first run `DRY_RUN=1 make orbstack-upgrade`, then run `make orbstack-upgrade`; see [the OrbStack upgrade how-to](../howto/orbstack-upgrade.md). An update restarts every hub container. Afterward, check that Vault is unsealed. Run bare `orbctl update` only on a Mac without the hub.

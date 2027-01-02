@@ -29,7 +29,7 @@ PY
 }
 
 @test "the dashboard names no integration this stack does not use" {
-  for name in discord msteams opsgenie pagerduty pushover slack sns telegram victorops webex wechat; do
+  for name in discord msteams opsgenie pagerduty pushover sns telegram victorops webex wechat; do
     run grep -iqw -- "$name" "$DASH"
     [ "$status" -ne 0 ]
   done

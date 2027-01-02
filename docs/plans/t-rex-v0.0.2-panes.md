@@ -1,6 +1,6 @@
 # t-rex v0.0.2 — local panes
 
-**Status:** DRAFT — rev 4, 2026-12-11 (Claude); Fable blind review of rev 2 (NOT READY, 7 blocking) and Neon blind
+**Status:** LANDED — in t-rex v0.0.2; the items view (A2d) is on the t-rex roadmap under Later. Before: DRAFT — rev 4, 2026-12-11 (Claude); Fable blind review of rev 2 (NOT READY, 7 blocking) and Neon blind
 review of rev 3a (READY WITH FIXES, 7 blocking, 7 SHOULD, 5 NIT) folded in; operator decisions 2026-12-11 (rev 2:
 prefix, copy/paste, image paste, decisions 2-5 "approved"; rev 3: D to v0.0.3, `t-rex attach`, pane clipboard write
 off by default, children split; rev 3a: Ctrl+Shift+V image paste on Windows; rev 4: drop `tui-term`, A1 split into

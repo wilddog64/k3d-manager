@@ -4,14 +4,14 @@ Modular Bash utility for managing local Kubernetes dev clusters (Istio, Vault, O
 (Jenkins is a deprecated demo: disabled by default, unsupported.)
 
 **Entry point:** `./scripts/k3d-manager <function> [args]`
-**Current state:** `memory-bank/activeContext.md` and `memory-bank/progress.md`
+**Current state:** `memory-bank/{activeContext,progress}.md`
 **Task specs:** `docs/plans/`
 **Full rule text, precedents and history:** [`docs/process/rules.md`](docs/process/rules.md). Blocks between `shared:` markers are
 identical in `AGENTS.md` and `GEMINI.md`; `bin/k3dm-check-agent-docs` (run by `make test-pytest`) fails on drift, so edit all three.
 
 ## Claude Session Rules
 
-- **Memory-bank update is mandatory and immediate** — after every completed action (spec, PR, dispatch, merge, status change), update `memory-bank/activeContext.md` and `memory-bank/progress.md` before anything else, unasked.
+- **Memory-bank update is mandatory and immediate** — after every completed action (spec, PR, dispatch, merge, status change), update both memory-bank files (above) before anything else, unasked.
 - **PR merge gate** — release PR as a normal PR (never draft); Copilot only on k3d-manager/lib-foundation release PRs and shopping-cart-payment, once; others a blind Neon review; merge after CI green, Copilot addressed, Claude's read-only hub smoke and scope check, and both agent pages approved by hash (`make agent-page-preview`). [more](docs/process/rules.md#pr-creation-gate)
 - **Prove external behaviour before dispatch** — a fix that depends on how an outside tool behaves carries proof from the deployed version (read-only capture, upstream source at the tag, or live probe; host, date, version) before dispatch. [more](docs/process/rules.md#prove-external-behaviour)
 - **Ideas backlog and release grooming** — a new idea is one `docs/ideas.md` row; `/release-groom` (Sunday afternoons) orders bugs, dispatches, releases (5 plans each), roadmap; new work only displaces a not-started plan, plus up to 2 small evidence-tied ideas per groom. [more](docs/process/rules.md#ideas-backlog-and-release-grooming)
@@ -25,15 +25,15 @@ identical in `AGENTS.md` and `GEMINI.md`; `bin/k3dm-check-agent-docs` (run by `m
 - **The hub reads `deploy/hub`** — release-branch config is inert there until `make hub-deploy REF=<commit-ish>` (operator); check `make hub-promote-status` before asking for a live check. [more](docs/process/rules.md#hub-reads-deploy-hub)
 
 ## Environment Constraints
-- **Context Management:** 1M window, auto-compaction at about 368K (`autoCompactWindow` 400000 trial). Run a manual `/compact` at a natural break, never mid-step, before that point. [more](docs/process/rules.md#environment-constraints)
+- **Context Management:** 1M window, auto-compaction at about 368K (`autoCompactWindow` 400000 trial). Run `/compact` at a natural break before that, never mid-step. [more](docs/process/rules.md#environment-constraints)
 
 ## Layout
 ```
 scripts/k3d-manager          # dispatcher
 scripts/lib/                 # core libraries
-scripts/plugins/             # lazy-loaded feature modules
-scripts/etc/                 # config templates and vars (*.yaml.tmpl, vars.sh)
-scripts/tests/               # BATS suites (pure logic only — no cluster mocks)
+scripts/plugins/             # lazy-loaded modules
+scripts/etc/                 # templates and vars (*.yaml.tmpl, vars.sh)
+scripts/tests/               # BATS suites (pure logic, no cluster mocks)
 ```
 
 Provider selected by `CLUSTER_PROVIDER` env var (`orbstack` / `k3d` / `k3s` / `k3s-aws` / `k3s-gcp` / `k3s-az` / `k3s-hostinger`; `k3s-oci` descoped).
@@ -61,11 +61,12 @@ Bug priority is urgency, separate from Severity: P0 outage/data loss/security no
 - **Acceptance block** — a dispatched spec carries `## Acceptance` YAML (`must`, `must_not`, `evidence` with `proves` and offline/live, `interface`); every `must_not` red on pre-fix code; an independent verifier tests from Acceptance only; live evidence by operator or Claude, never Gemini. [more](docs/process/rules.md#acceptance-block)
 <!-- shared:begin intent-approval -->
 Every evidence item carries an operator-facing `intent`, and the spec carries `**Intent approved:**` before dispatch.
+Every dispatch card shows the checks code. An approval without that code is asked again.
 A policy choice in a spec (who may run what, from where, what loss is acceptable, what needs approval) is asked of the operator before the spec is finished: one short question each, code facts with file:line first, then a recommendation; the answer is recorded verbatim. A spec writer that meets one stops and lists it as an open question; it does not guess. [more](docs/process/rules.md#policy-questions)
 Small changes have the operator's standing approval (2026-12-22): Claude writes `**Intent approved:** standing approval, YYYY-MM-DD` only when all four points of the rule hold; in doubt, ask. [more](docs/process/rules.md#standing-approval)
 <!-- shared:end intent-approval -->
   Enforced by `scripts/lib/spec_intent.py` at `codex-dispatch start`.
-- **Contract readers and writers** — a spec changing a shared contract (ref, Keychain item, webhook, port, env var, path) lists every reader and every `writer` under `## Contract readers`, by grep with file:line, saying what changes; one found after dispatch is a spec defect. [more](docs/process/rules.md#contract-readers)
+- **Contract readers and writers** — a spec changing a shared contract (ref, Keychain item, webhook, port, env var, path) lists every reader and every `writer` under `## Contract readers`, by grep with file:line, saying what changes; also when it adds or changes anything executable that runs outside the context that wrote it (git hook, Git-ignored tool, build/CI file, scheduled job): **when it runs and as whom**, and, if that is with higher rights, a `must_not` or the mechanism that strips or digest-pins it; one found after dispatch is a spec defect. [more](docs/process/rules.md#contract-readers)
 - **Test controls** — pair every "X has no effect" test with a positive control; stub external tools from a real read-only capture (host, date in a comment); fixtures assert their target (fake root, stub endpoint, scratch HOME) first. [more](docs/process/rules.md#test-controls)
 - **`docs/bugs/`** — unplanned bug fix specs; **`docs/issues/`** — Copilot PR findings and post-incident notes.
 - **Dedup before filing — two passes** — exact slug, `ls docs/bugs/*-<slug>.md` / `docs/issues/` (authoritative; reuse a match), then `make find-similar-docs Q="<symptom>"` (advisory): read a high-scoring file first. [more](docs/process/rules.md#dedup-before-filing)

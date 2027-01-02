@@ -104,7 +104,7 @@ imports.
 | `webhook/promote_watch.py` | 83 | Private durable state for cloud promote requests. | - |
 | `webhook/redact.py` | 132 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 161 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
-| `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `proc` |
+| `webhook/smoke.py` | 760 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `log`, `proc` |
 | `webhook/status.py` | 568 | Read-only cluster status collection and Slack formatting for k3dm-webhook. | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |
 | `webhook/untrusted.py` | 96 | Fencing and conservative filtering for model-visible untrusted diagnostics. | - |
 | `webhook/vault_status.py` | 203 | Bounded, read-only Vault health probes for the cloud diagnostics job. | - |

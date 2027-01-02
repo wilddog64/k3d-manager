@@ -104,6 +104,31 @@ spec:
           annotations:
             summary: "Fixable critical CVE remains open"
             description: "{{ $labels.vulnerability_id }} in {{ $labels.image_repository }} remains open for two days; see docs/guides/grafana-dashboards/cve-autopatch.md."
+        - alert: NewFixableOsLibraryCVE
+          expr: |
+            # Audited OS-library package set: glibc.*|libc6|libc-bin|libc-l10n|locales|openssl.*|libssl.*|libcrypto.*|musl.*
+            count by (cluster, image_repository) (
+              (
+                time()
+                - min by (cluster, image_repository, vulnerability_id) (
+                    min_over_time(
+                      timestamp(
+                        trivy_vulnerability_inventory{package=~"glibc.*|libc6|libc-bin|libc-l10n|locales|openssl.*|libssl.*|libcrypto.*|musl.*", patch_status="available"}
+                      )[3d:1h]
+                    )
+                  )
+              ) < 25 * 3600
+              and max by (cluster, image_repository, vulnerability_id) (
+                trivy_vulnerability_inventory{package=~"glibc.*|libc6|libc-bin|libc-l10n|locales|openssl.*|libssl.*|libcrypto.*|musl.*", patch_status="available"}
+              )
+            )
+          for: 1h
+          labels:
+            group: trivy-operator
+            severity: warning
+          annotations:
+            summary: "New fixable OS-library CVE(s) detected"
+            description: "{{ $value }} new fixable OS-library CVE pair(s) in {{ $labels.image_repository }}; see the CVE inventory dashboard."
         - alert: TrivyOperatorScanJobFailures
           expr: |
             sum(increase(kube_job_status_failed{namespace="trivy-system",job_name=~"scan-.*"}[10m])) > 0

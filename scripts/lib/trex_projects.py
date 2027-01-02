@@ -420,7 +420,7 @@ def _bug_owners(file_name, lines, names):
     owners = set()
     for name in names:
         prefixes = [name]
-        if name == "tw-stock-demo":
+        if name == "ai-stock":
             prefixes.append("tw-stock")
         if name == "t-rex":
             prefixes.append("trex")

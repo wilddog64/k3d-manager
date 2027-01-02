@@ -64,10 +64,11 @@ kubectl port-forward svc/argocd-server -n cicd 8080:443
 The localhost port-forward remains useful for terminal smoke tests and CLI login.
 Do not use it as the browser SSO entrypoint.
 
-The canonical browser entrypoint is `https://argocd.shopping-cart.local`, which
-is backed by a local TLS listener on port 443. The listener uses a Vault PKI
-certificate for `argocd.shopping-cart.local`; if Safari does not yet trust the
-Vault CA, run `bin/setup-vault-ca -m` to install it into the macOS keychain.
+The local browser address `https://argocd.shopping-cart.local` exists only while
+an ACG sandbox is up on the hub. Without a sandbox, use `https://argocd.3ai-talk.org`.
+The sandbox listener uses a Vault PKI certificate for `argocd.shopping-cart.local`;
+if Safari does not yet trust the Vault CA, run `bin/setup-vault-ca -m` to install
+it into the macOS keychain.
 
 ### Trust the Hub Vault CA (`make trust-vault-ca`)
 

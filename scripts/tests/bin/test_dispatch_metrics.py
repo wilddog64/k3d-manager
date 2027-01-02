@@ -1853,7 +1853,9 @@ def test_dispatch_dashboard_window_variable_and_release_link():
 
 
 def test_dispatch_window_order_metric_ranks_only_emitted_scopes():
-    versions = ("v1.43.0", "v1.43.2", "v1.43.9", "v1.43.10", "v1.43.15")
+    # v0.0.1 to v0.0.3 had the same numbers as the time windows (2026-12-29).
+    small = ("v0.0.1", "v0.0.2", "v0.0.3", "v0.1.0")
+    versions = small + ("v1.43.0", "v1.43.2", "v1.43.9", "v1.43.10", "v1.43.15")
     events = [event(index, "start", version=version) for index, version in enumerate(versions, start=1)]
     output = dispatch_metrics.render(events, 0, now=100)
     matches = list(re.finditer(r'k3dm_dispatch_window_order\{window="([^"]+)"\} (\d+)', output))
@@ -1862,13 +1864,17 @@ def test_dispatch_window_order_metric_ranks_only_emitted_scopes():
     assert len(matches) == len(orders) == len(landed_windows)
     assert set(orders) == set(landed_windows)
     assert orders == {
-        "1d": 3, "7d": 2, "30d": 1,
+        "1d": 999_999_913_600, "7d": 999_999_395_200, "30d": 999_997_408_000,
+        "v0.0.1": 1, "v0.0.2": 2, "v0.0.3": 3, "v0.1.0": 1_000,
         "v1.43.0": 1_043_000, "v1.43.2": 1_043_002,
         "v1.43.9": 1_043_009, "v1.43.10": 1_043_010,
         "v1.43.15": 1_043_015,
     }
     assert sorted(orders, key=orders.get, reverse=True) == [
-        "v1.43.15", "v1.43.10", "v1.43.9", "v1.43.2", "v1.43.0", "1d", "7d", "30d"]
+        "1d", "7d", "30d",
+        "v1.43.15", "v1.43.10", "v1.43.9", "v1.43.2", "v1.43.0",
+        "v0.1.0", "v0.0.3", "v0.0.2", "v0.0.1"]
+    assert len(set(orders.values())) == len(orders)
     assert "v9.9.9" not in orders
 
 
@@ -5457,7 +5463,18 @@ def test_push_retries_and_stubs(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     sleep_calls = []
-    monkeypatch.setattr(time, "sleep", lambda s: sleep_calls.append(s))
+    real_sleep = time.sleep
+
+    def fake_sleep(seconds):
+        # subprocess waits for a slow child with the same function; those waits are not the program's.
+        if sys._getframe(1).f_globals.get("__name__") == "subprocess":
+            real_sleep(seconds)
+        else:
+            sleep_calls.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", fake_sleep)
+    real_run([sys.executable, "-c", "import time; time.sleep(0.1)"], check=True, timeout=10)
+    assert sleep_calls == []
 
     requests_received = []
     status_sequence = []

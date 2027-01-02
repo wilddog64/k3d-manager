@@ -49,6 +49,9 @@ EOF
     }
     curl() {
       case "$*" in
+        *"/v1/secret/data/k3d-manager/alertmanager-slack"*)
+          printf '{"data":{"data":{"url":"https://hooks.%s"}}}' 'slack.com/services/TEST/HOOK'
+          ;;
         *"/v1/secret/data/k3d-manager/alertmanager-basic-auth"*)
           cat <<'EOF'
 {"data":{"data":{"user":"admin","password":"authpass123"}}}
@@ -150,6 +153,9 @@ EOF
   }
   curl() {
     case "$*" in
+      *"/v1/secret/data/k3d-manager/alertmanager-slack"*)
+        printf '{"data":{"data":{"url":"https://hooks.%s"}}}' 'slack.com/services/TEST/HOOK'
+        ;;
       *"/v1/secret/data/k3d-manager/alertmanager-basic-auth"*)
         cat <<'EOF'
 {"data":{"data":{"user":"admin","password":"authpass123"}}}
@@ -244,6 +250,9 @@ EOF
   }
   curl() {
     case "$*" in
+      *"/v1/secret/data/k3d-manager/alertmanager-slack"*)
+        return 22
+        ;;
       *"/v1/secret/data/k3d-manager/alertmanager"*)
         return 22
         ;;

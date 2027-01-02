@@ -1,0 +1,7 @@
+E2, 2026-12-31, hub (m5), deploy/hub at fd843ac3, read-only look by Claude after the deploy of the operator
+
+StatefulSet and pod vectordb-0, container: {"allowPrivilegeEscalation":false,"seccompProfile":{"type":"RuntimeDefault"}}
+Pod made new by the change, Ready 1/1, 0 restarts
+/proc/1/status: NoNewPrivs: 1
+pg_isready: accepting connections
+psql: select 1 -> 1; extension "vector" is installed -> 1

@@ -51,8 +51,15 @@ STUB
   grep -Fx 'current-context: ""' "$KUBECONFIG"
   cp "$SCRIPT_DIR/plugins/observability.sh" "$TEST_ROOT/plugins/observability.sh"
   cp "$SCRIPT_DIR/plugins/ldap.sh" "$TEST_ROOT/plugins/ldap.sh"
+  cp "$SCRIPT_DIR/plugins/keycloak.sh" "$TEST_ROOT/plugins/keycloak.sh"
   cp "$SCRIPT_DIR/plugins/vault.sh" "$TEST_ROOT/plugins/vault.sh"
+  cp "$SCRIPT_DIR/plugins/vault_app_token.sh" "$TEST_ROOT/plugins/vault_app_token.sh"
   cp "$SCRIPT_DIR/plugins/eso.sh" "$TEST_ROOT/plugins/eso.sh"
+  cat >> "$TEST_ROOT/plugins/vault.sh" <<'STUB'
+_vault_login() { :; }
+_vault_exec() { :; }
+_vault_configure_secret_writer_role() { :; }
+STUB
   # Keep the actual apply functions while isolating Vault from all external state.
   cat >> "$TEST_ROOT/plugins/observability.sh" <<'STUB'
 _vault_login() { :; }
@@ -132,7 +139,7 @@ assert_no_rotation() {
 }
 
 @test "platform-ops rotators: Vault role failure reports failed rotators and continues" {
-  printf '\n_vault_configure_secret_writer_role() { return 1; }\n' >> "$PLUGINS_DIR/observability.sh"
+  printf '\n_vault_configure_secret_writer_role() { return 1; }\n' >> "$PLUGINS_DIR/vault.sh"
   run deploy_argocd_platform_ops
   [ "$status" -ne 0 ]
   [[ "$output" == *'ArgoCD rotator: failed'* ]]

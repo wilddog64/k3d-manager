@@ -72,7 +72,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
 .PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally decision-digest vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish dr-drill-schedule dr-drill-unschedule dr-drill-publish-schedule dr-drill-publish-unschedule snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
-.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-fable-review uninstall-fable-review install-dispatch-metrics uninstall-dispatch-metrics
+.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-hub-heartbeat uninstall-hub-heartbeat hub-watch hub-watch-status hub-watch-remove install-fable-review uninstall-fable-review install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
 .PHONY: process-size process-size-post install-process-size uninstall-process-size
@@ -173,6 +173,35 @@ uninstall-power-watch:
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"
 	@echo "uninstall-power-watch: OK, com.k3d-manager.power-watch unloaded and plist removed"
 
+## Install the hub-only liveness LaunchAgent.
+install-hub-heartbeat:
+	@role_file="$${XDG_CONFIG_HOME:-$(HOME)/.config}/k3d-manager/machine-role"; \
+	 if [ ! -r "$$role_file" ] || [ "$$(cat "$$role_file")" != hub ]; then echo "install-hub-heartbeat: machine role must be hub" >&2; exit 1; fi
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
+	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.hub-heartbeat.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-heartbeat.plist"
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then \
+	  echo "install-hub-heartbeat: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; \
+	else \
+	  launchctl bootout "gui/$$(id -u)/com.k3d-manager.hub-heartbeat" 2>/dev/null || true; \
+	  if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-heartbeat.plist"; then \
+	    echo "install-hub-heartbeat: OK, com.k3d-manager.hub-heartbeat loaded"; \
+	  else echo "install-hub-heartbeat: launchctl bootstrap failed" >&2; exit 1; fi; \
+	fi
+
+## Remove the hub-only liveness LaunchAgent.
+uninstall-hub-heartbeat:
+	@if [ "$${K3DM_AGENT_LOAD:-1}" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.hub-heartbeat" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-heartbeat.plist"
+	@echo "uninstall-hub-heartbeat: OK, plist removed"
+
+## Apply the Hostinger hub heartbeat PrometheusRule.
+hub-watch:
+	@bin/k3dm-hub-watch apply
+hub-watch-status:
+	@bin/k3dm-hub-watch status
+hub-watch-remove:
+	@bin/k3dm-hub-watch remove
+
 ## Install the local API credit review queue LaunchAgent.
 install-fable-review:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" && mkdir -p -m 700 "$(HOME)/.local/share/k3d-manager/logs"
@@ -242,7 +271,7 @@ install-test-metrics:
 	fi
 
 .PHONY: install-web-console-sshd uninstall-web-console-sshd revoke-web-console-sshd web-console-sshd-check install-web-console-totp uninstall-web-console-totp web-console-totp-enroll web-console-totp-rotate web-console-totp-status
-.PHONY: check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish install-prometheus-auth-proxy
+.PHONY: private-overlay check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-slack-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish install-prometheus-auth-proxy
 .PHONY: test-operator-acceptance test-operator-acceptance-live
 
 ## Export Hub Vault PKI root CA and trust it in macOS System Keychain (local GUI session required)
@@ -1425,6 +1454,29 @@ alertmanager-secret:
 	_keychain_write k3dm-alertmanager-gmail-app-password "$$USER" "$$_pw" 2>/dev/null && \
 	  echo "[alertmanager-secret] gmail_app_pw backed up to Keychain"
 
+## Store the optional Hub-only urgent-alert Slack incoming webhook URL in Vault
+alertmanager-slack-secret:
+	@set +x; \
+	if [ -t 0 ]; then \
+	  printf 'Slack incoming webhook URL: ' >&2; stty -echo; IFS= read -r _url; _read_status=$$?; stty echo; printf '\n' >&2; \
+	else \
+	  _url="$$(cat)"; _read_status=$$?; \
+	fi; \
+	[ "$$_read_status" -eq 0 ] || { echo '[alertmanager-slack-secret] ERROR: could not read URL' >&2; exit 1; }; \
+	_body=$$(mktemp) && _hdr=$$(mktemp) || { echo '[alertmanager-slack-secret] ERROR: could not create temporary files' >&2; exit 1; }; \
+	trap 'rm -f "$$_body" "$$_hdr"' EXIT; \
+	if ! printf '%s' "$$_url" | python3 -c 'import re,sys; raw=sys.stdin.read(); raw=raw[:-1] if raw.endswith("\n") else raw; sys.exit(0 if re.fullmatch(r"https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+", raw, flags=re.ASCII) else 1)' >/dev/null 2>&1; then \
+	  echo '[alertmanager-slack-secret] ERROR: URL is empty or invalid' >&2; exit 1; \
+	fi; \
+	printf '%s' "$$_url" | python3 -c 'import json,sys; raw=sys.stdin.read(); raw=raw[:-1] if raw.endswith("\n") else raw; json.dump({"data":{"url":raw}},sys.stdout)' > "$$_body" || { echo '[alertmanager-slack-secret] ERROR: URL is invalid' >&2; exit 1; }; \
+	_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d); \
+	[ -n "$$_tok" ] || { echo '[alertmanager-slack-secret] ERROR: cannot read Hub Vault root token' >&2; exit 1; }; \
+	printf 'X-Vault-Token: %s\n' "$$_tok" > "$$_hdr"; \
+	curl -sf --request POST --header "@$$_hdr" --header 'Content-Type: application/json' --data-binary "@$$_body" \
+	  http://127.0.0.1:18200/v1/secret/data/k3d-manager/alertmanager-slack >/dev/null || \
+	  { echo '[alertmanager-slack-secret] ERROR: Vault write failed (is the Vault port-forward on 127.0.0.1:18200 up?)' >&2; exit 1; }; \
+	echo '[alertmanager-slack-secret] URL stored in Hub Vault'
+
 ## Restore the Alertmanager Gmail App Password from Keychain into Vault, then rebuild the Alertmanager Secret
 restore-google-app-password:
 	@_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster \
@@ -1638,9 +1690,19 @@ prometheus-rules:
 	done; \
 	echo "[prometheus-rules] $$_n rule file(s) applied to $(INFRA_CONTEXT)"
 
-## Re-render and apply the hub Alertmanager config (alertmanager-smtp-secret) only — no full observability redeploy
+## Apply validated private hub monitoring resources from the local overlay folder
+private-overlay:
+	./scripts/k3d-manager observability_apply_private_overlay
+
+## make alertmanager-config [CONTEXT=ubuntu-hostinger] — apply the hub or Hostinger Alertmanager config
+alertmanager-config: export CONTEXT := $(value CONTEXT)
+ifeq ($(origin CONTEXT),undefined)
 alertmanager-config:
 	./scripts/k3d-manager observability_alertmanager_config
+else
+alertmanager-config:
+	./scripts/k3d-manager observability_alertmanager_config "$$CONTEXT"
+endif
 
 ## Deploy observability stack (Prometheus+Trivy) to ACG ubuntu-k3s
 observability-acg:
@@ -1877,6 +1939,11 @@ fast-gate:
 check-spec-intent:
 	@test -n "$(SPEC)" || { echo "usage: make check-spec-intent SPEC=<path>" >&2; exit 2; }
 	@python3 scripts/lib/spec_intent.py "$(SPEC)"
+
+.PHONY: approval-code
+approval-code:
+	@test -n "$(SPEC)" || { echo "usage: make approval-code SPEC=<path> [NAME=<project:path>]" >&2; exit 2; }
+	@python3 scripts/lib/spec_intent.py code "$(SPEC)" $(if $(NAME),--name "$(NAME)")
 
 check-agent-docs:
 	@./bin/k3dm-check-agent-docs
@@ -2660,6 +2727,7 @@ help:
 	@echo ""
 	@echo "  Observability / credentials:"
 	@echo "    make observability              Deploy Prometheus+Grafana+Trivy to Hub k3d"
+	@echo "    make private-overlay            Apply validated private hub monitoring resources"
 	@echo "    make observability-acg          Deploy Prometheus+Trivy to ACG ubuntu-k3s"
 	@echo "    make observability-status       Show monitoring pod status on both clusters"
 	@echo "    make monitoring-pause           Scale hub monitoring to zero, keep Grafana up (~1 core back)"

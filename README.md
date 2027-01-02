@@ -311,6 +311,7 @@ docs/
 - **[Tests on the M2](docs/howto/remote-test.md)** — Run test files and planted faults in a sealed container on the second Mac: setup, use, switch off
 - **[Reviews by Fable](docs/howto/fable-review.md)** — Queue a review on the API credit, with a limit for each review and each day
 - **[Coordinated OrbStack Upgrade](docs/howto/orbstack-upgrade.md)** — Upgrade OrbStack in a planned window with hub preflight, Vault and network recovery, and health checks
+- **[Watch the hub from Hostinger](docs/howto/hub-offsite-watch.md)** — A message when the hub is dead, or runs but its alerts do not get out: install, test, switch off
 - **[Independent Heartbeats](docs/howto/independent-heartbeats.md)** — Optional outbound heartbeat probes for the M4 services and Hostinger, disabled by default
 
 **Virtual Clusters**
@@ -360,11 +361,11 @@ Recent entries:
 
 | Date | Issue | Component |
 |---|---|---|
+| 2027-01-01 | [Copilot PR #180 review findings](docs/issues/2027-01-01-copilot-pr180-review-findings.md) | v1.52.1 release diff / 1 fixed, 1 captured as a bug, 1 not a defect |
 | 2026-12-29 | [Release v1.52.0 review findings](docs/issues/2026-12-29-release-v1.52.0-neon-review.md) | Neon in two parts / 5 fixed, small points later |
 | 2026-12-20 | [Copilot PR #174 review findings](docs/issues/2026-12-20-copilot-pr174-review-findings.md) | v1.51.0 release diff / 2 fixed, 1 captured as a bug |
 | 2026-11-27 | [Argon PR #166 review findings](docs/issues/2026-11-27-argon-pr166-review-findings.md) | v1.46.0 release diff / 2 fixed, 1 P3, 1 not a defect |
 | 2026-11-25 | [Argon PR #165 review findings](docs/issues/2026-11-25-argon-pr165-review-findings.md) | v1.45.1 release diff / no change |
-| 2026-11-23 | [Argon PR #164 review findings](docs/issues/2026-11-23-argon-pr164-review-findings.md) | v1.45.0 release diff / no change |
 
 [All issues →](docs/issues/)
 
@@ -374,14 +375,15 @@ Recent entries:
 
 | Version | Date | Highlights |
 |---|---|---|
+| [v1.52.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.52.1) | 2027-01-01 | Bug-fix and security release. **Alerts:** a critical alert goes to the text message, the mailbox and a private Slack, also an urgent one after 30 seconds; Hostinger sends a message when the hub is dead or its alerts do not get out. **Security:** a protected project is built in a closed copy without the operator's other files; a build starts only after a plain yes to exactly its checks; the document search database cannot gain more rights. **Fixed:** vCluster commands always name the checked host cluster; Hermes calls the webhook down only when it gives no answer; the hub leaves the local Argo CD address alone. |
 | [v1.52.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.52.0) | 2026-12-29 | Feature release. **Bug counts in Slack:** free wording and Chinese; the reading is checked, and the answer says what was counted. **Tests:** the M2 runs test files and planted faults in a sealed container. **CVE:** a repaired CVE that comes back is noticed; a timeline shows how long each patch took. **Recovery:** the drill runs by itself each Sunday. **Agents:** reviews by Fable with a limit for each day, one page with recent decisions, Gemini embedding use on the dashboard. **Security:** the monthly password jobs keep secrets out of program arguments. |
 | [v1.51.2](https://github.com/wilddog64/k3d-manager/releases/tag/v1.51.2) | 2026-12-26 | Bug-fix release: all open P2 bug batches. **Security:** one command renews the webhook token in all four places; a broken connection writes no secret on a new Mac; landing tests cannot reach a cluster; wrangler has a fixed version. **Hermes:** texts with iMessage, only by day. **Hub:** a deploy stops at a locked Keychain and uses only the promoted commit; an e-mail when the webhook refuses the alerts. |
-| [v1.51.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.51.1) | 2026-12-24 | Security bug-fix release. **Security:** agent workers and test runs start without login data; no setup step puts passwords or tokens in program arguments, and a commit check refuses new ones; better log redaction. **Hub:** the Hostinger forward restarts when it hangs; tw-stock-demo is no longer installed. **Added:** a throwaway vCluster on its own host, Claude sessions on the cost dashboard, dispatch from private project repositories, one heavy test run at a time. |
 <details>
 <summary>Older releases</summary>
 
 | Version | Date | Highlights |
 |---|---|---|
+| [v1.51.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.51.1) | 2026-12-24 | Security bug-fix release. **Security:** agent workers and test runs start without login data; no setup step puts passwords or tokens in program arguments, and a commit check refuses new ones; better log redaction. **Hub:** the Hostinger forward restarts when it hangs; tw-stock-demo is no longer installed. **Added:** a throwaway vCluster on its own host, Claude sessions on the cost dashboard, dispatch from private project repositories, one heavy test run at a time. |
 | [v1.51.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.51.0) | 2026-12-20 | Security and visibility release. **Security:** Argo CD v3.5.13 on the hub with a repaired upgrade command that finds field conflicts first; no unused Argo CD on app clusters; the Hostinger API only through the ssh tunnel; admin commands only as slash commands; open P0 and P1 bugs raised every day. **Promote:** cloud sessions request a promote behind a Slack card. **CVE:** every applied fix is checked against a full scan of the deployed digest. **Agents:** a release check keeps the public agent pages current; data for the t-rex waiting page. |
 | [v1.50.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.50.0) | 2026-12-14 | Operations and security release. **Hermes:** every outage gets bounded, read-only evidence that names likely causes (a redirect loop counts as down); repair offers are bound to the offer shown, recorded before they run, and never run twice; alerts that fire long enough draft a private bug doc; a weekly docs-drift digest. **Paper-cut loop:** failed commands become schema-only records with weekly grouping, phone notes and t-rex display. **Security:** app-cluster Vault login hardening, Vault secrets via stdin only, no Hostinger or hub teardown from Slack, CI Actions pinned to full commits without persisted credentials. |
 | [v1.49.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.49.0) | 2026-12-10 | Security and platform-visibility release. **`/ask` hardening:** six P1 fixes give every `/ask` agent a read-only hub-only kubeconfig, a deny-by-default shell sandbox, a `chatgpt.com`-only codex proxy and an allowlisted environment; Slack `/ask` stays read-only by design. **Platform:** feature flags first slice (flagd, rollout dashboard, `k3dm-flag`), read-only host status and component inventory, cloud-bridge Vault health, and an advisory prior-art lookup on every build dispatch. |

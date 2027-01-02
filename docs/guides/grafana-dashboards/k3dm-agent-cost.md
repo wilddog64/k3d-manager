@@ -1,6 +1,6 @@
 # k3dm Agent Cost (`k3dm-agent-cost`) — hub
 
-The **Window** dropdown order comes from the exporter’s `k3dm_dispatch_window_order` metric. Release values rank by numeric version (`major*1000000 + minor*1000 + patch`), followed by `1d`, `7d`, and `30d`. Grafana 11.4.0 cannot natural-sort query variable values because of an upstream scenes defect, so the variable disables Grafana sorting and preserves Prometheus query order. Grafana 11.5.0 or later can natural-sort, but the data-side order remains correct there too.
+The **Window** dropdown order comes from the exporter’s `k3dm_dispatch_window_order` metric. `1d`, `7d` and `30d` come first, then the release values, the newest first (`major*1000000 + minor*1000 + patch`). A version that several projects share, such as `v0.0.5`, is one value: its panels add these projects together. Grafana 11.4.0 cannot natural-sort query variable values because of an upstream scenes defect, so the variable disables Grafana sorting and preserves Prometheus query order. Grafana 11.5.0 or later can natural-sort, but the data-side order remains correct there too.
 
 [← Grafana dashboards index](../grafana-dashboards.md)
 

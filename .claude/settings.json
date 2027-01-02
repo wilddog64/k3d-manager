@@ -31,6 +31,14 @@
     ],
     "SessionStart": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/board-session.sh"
+          }
+        ]
+      },
+      {
         "matcher": "clear",
         "hooks": [
           {

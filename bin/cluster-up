@@ -921,12 +921,20 @@ if _is_mac; then
   _argocd_browser_plist_tmp="${_ACG_STATE_DIR}/run/argocd-browser-https.plist"
   _argocd_browser_url="https://${ARGOCD_BROWSER_HOST:-argocd.shopping-cart.local}:${ARGOCD_BROWSER_PORT:-443}"
   mkdir -p "$(dirname "${_argocd_browser_log}")"
-  if _argocd_browser_https_is_ready "https://${ARGOCD_BROWSER_HOST:-argocd.shopping-cart.local}:${ARGOCD_BROWSER_PORT:-443}/healthz"; then
+  _argocd_browser_tls_was_fresh=0
+  _argocd_browser_tls_renewed=0
+  if _argocd_browser_tls_is_fresh "${_argocd_browser_tls_dir}"; then
+    _argocd_browser_tls_was_fresh=1
+  fi
+  if [[ "${_argocd_browser_tls_was_fresh}" -eq 1 ]] && _argocd_browser_https_is_ready "https://${ARGOCD_BROWSER_HOST:-argocd.shopping-cart.local}:${ARGOCD_BROWSER_PORT:-443}/healthz"; then
     _info "[acg-up] ArgoCD browser HTTPS listener already healthy at https://${ARGOCD_BROWSER_HOST:-argocd.shopping-cart.local}:${ARGOCD_BROWSER_PORT:-443} — skipping launchd reinstall"
     _argocd_browser_ready=1
   else
     _argocd_browser_ready=0
-    _argocd_issue_browser_tls_material "${_argocd_browser_tls_dir}" || exit 1
+    if [[ "${_argocd_browser_tls_was_fresh}" -eq 0 ]]; then
+      _argocd_issue_browser_tls_material "${_argocd_browser_tls_dir}" || exit 1
+      _argocd_browser_tls_renewed=1
+    fi
     _acg_trust_vault_ca "${_argocd_browser_tls_dir}/ca.crt"
     _argocd_browser_wrapper_before=""
     if [[ -f "${_argocd_browser_wrapper}" ]]; then
@@ -962,7 +970,7 @@ if _is_mac; then
 </plist>
 PLIST
     mkdir -p "$(dirname "${_argocd_browser_plist}")"
-    if [[ -f "${_argocd_browser_plist}" ]] && [[ "${_argocd_browser_wrapper_changed}" -eq 0 ]] && diff -q "${_argocd_browser_plist_tmp}" "${_argocd_browser_plist}" >/dev/null 2>&1; then
+    if [[ -f "${_argocd_browser_plist}" ]] && [[ "${_argocd_browser_wrapper_changed}" -eq 0 ]] && [[ "${_argocd_browser_tls_renewed}" -eq 0 ]] && diff -q "${_argocd_browser_plist_tmp}" "${_argocd_browser_plist}" >/dev/null 2>&1; then
       rm -f "${_argocd_browser_plist_tmp}"
     else
       launchctl bootout "gui/$(id -u)" "${_argocd_browser_plist}" >/dev/null 2>&1 || true

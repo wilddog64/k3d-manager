@@ -82,7 +82,12 @@ def test_orbstack_rules_have_warning_labels_and_version_join():
     update = rules["OrbStackUpdateAvailable"]
     assert "k3dm_orbstack_update_available" in update["expr"]
     assert "k3dm_orbstack_info" in update["expr"]
-    assert "orbctl update" in update["annotations"]["description"]
+    # agent-audit: allow assert-removed the text must no longer name the unguarded update, see the last assert
+    description = update["annotations"]["description"]
+    assert "DRY_RUN=1 make orbstack-upgrade" in description
+    assert "make orbstack-upgrade" in description
+    assert "docs/howto/orbstack-upgrade.md" in description
+    assert "orbctl update" not in description
 
 
 def test_alert_route_and_dashboard_contract():

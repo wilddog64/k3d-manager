@@ -1,0 +1,10 @@
+artifact: AC-E2, the local Argo CD address stays away
+environment: hub, k3d-k3d-cluster, 2026-12-30
+command: operator: make hub-deploy; stop the listener and delete its plist, wrapper and old certificate folder; make refresh CLUSTER_PROVIDER=k3s-hostinger. Claude, read only: launchctl list, ls, lsof, curl
+rc: 0
+---
+commit on the hub: 22e79380 (has 5028c265)
+after the refresh: no com.k3d-manager.browser.argocd-https in launchctl, no plist, no wrapper, no certificate folder, nothing listens on 18443
+running: argocd-port-forward, keycloak-port-forward, browser.keycloak-http, browser.hostinger-frontend-http, cloudflare-tunnel
+https://argocd.3ai-talk.org/healthz 200, https://frontend.3ai-talk.org/ 200
+operator: "1 - 3 are done and page looks good"

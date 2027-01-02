@@ -1,6 +1,6 @@
 # Plan: t-rex v0.0.2 child A2b: split, focus and close panes in `t-rex attach`
 
-**Status:** OPEN — 2026-12-21 (Claude): split into four children, because a build has at most 3 behaviours; design approved by the operator, 2026-12-21: "Yes, build it (Recommended)" (mock-up `docs/assets/2026-12-21-trex-split-panes-mockup.html`)
+**Status:** LANDED — in t-rex v0.0.2. Before: OPEN — 2026-12-21 (Claude): split into four children, because a build has at most 3 behaviours; design approved by the operator, 2026-12-21: "Yes, build it (Recommended)" (mock-up `docs/assets/2026-12-21-trex-split-panes-mockup.html`)
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (A2 split: A2b "split, focus, close, resize")
 **Depends on:** A2a, landed on `v0.0.2` (head `e78e1e1`); its live check AT-E4 passed in one terminal app, the second is open
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
