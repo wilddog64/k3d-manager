@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.52.2] - 2027-01-02
+
+**Summary:** Four bug fixes: a refresh no longer breaks the shop, the Argo CD scan tells its result, the end of a critical alert comes after minutes, and the embedding counter loses no counts.
+
 ### Fixed
 - A refresh of a cluster keeps the labels of a namespace that exists already. Before, it removed the mesh label of the shop, and products, orders and basket failed until three services were restarted.
 - The nightly scan of Argo CD tells its result: an alert comes when the newest version removes serious CVEs, or when no scan has succeeded for 36 hours. Before, its mails were never sent. The job no longer holds a mail or PagerDuty key and no longer downloads `kubectl`. A broken report ends the job.
