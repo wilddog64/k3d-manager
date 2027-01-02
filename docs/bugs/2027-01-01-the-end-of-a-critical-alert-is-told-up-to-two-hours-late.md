@@ -6,7 +6,9 @@
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
-**Waiting on:** operator decision — since 2027-01-02
+**Intent approval words:** "approved" to "Do you approve the checks CE-E1 and CE-E2, so that Luna can build the repair for the late end of a critical alert?"; the question showed the code of the checks
+**Intent approved:** operator, 2027-01-02
+**Waiting on:** fix running — since 2027-01-02
 **Branch:** `k3d-manager-v1.52.2`
 **Prior art:** `docs/bugs/2026-10-08-sms-critical-no-resolved-notification-and-untested-notify-behaviour.md` (by hand) — there the end was not told at all; here it is told late; `make find-similar-docs` had no credential, not searched
 
