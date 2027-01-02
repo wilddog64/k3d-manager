@@ -1,6 +1,8 @@
 # The end of a critical alert is told up to two hours late
 
-**Status:** LANDED — 2027-01-02 (`a5bd6499`); CE-E1 passed; CE-E2 waits for the settings on both clusters
+**Status:** LIVE-VERIFIED — 2027-01-02 (`a5bd6499`); CE-E1 and CE-E2 passed
+**Fix commit:** `a5bd6499`
+**Live evidence:** 2027-01-02 · run ce-e2-hostinger-20270102 · env ubuntu-hostinger · scenario end-of-critical-alert · commit a5bd6499 · proves fix
 **Priority:** P3 (proposed; the start of an alert comes after five minutes)
 **Introduced by:** unknown
 **Should have been caught by:** live check
@@ -8,7 +10,6 @@
 **Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
 **Intent approval words:** "approved" to "Do you approve the checks CE-E1 and CE-E2, so that Luna can build the repair for the late end of a critical alert?"; the question showed the code of the checks
 **Intent approved:** operator, 2027-01-02
-**Waiting on:** live check — since 2027-01-02
 **Branch:** `k3d-manager-v1.52.2`
 **Prior art:** `docs/bugs/2026-10-08-sms-critical-no-resolved-notification-and-untested-notify-behaviour.md` (by hand) — there the end was not told at all; here it is told late; `make find-similar-docs` had no credential, not searched
 
@@ -87,3 +88,9 @@ Way back: the settings of the commit before, by the same command.
 ## Result of CE-E1, 2027-01-02
 
 T1 and T2 pass and are red without the new line. Seven planted mistakes are caught (the line removed; 5m at the top, on the ACG route, on the route for failed jobs, on the warning route; another first wait or repeat for critical alerts). Claude added the check of the route for failed jobs. The delivery tests with a real Alertmanager in Docker ran on the M4 before the landing: 31 passed. In the landing itself Docker is not available, so they were skipped there.
+
+## Live check CE-E2, 2027-01-02
+
+The operator applied the settings on the hub and on Hostinger at `3da84f53`; `amtool config show` gives `group_interval: 5m` for the critical route on both. With the operator's yes, Claude sent one marked critical test alert inside the Alertmanager of Hostinger. Its first message left after 5 minutes. The alert was ended at 15:06:56Z, and the message of its end left by 15:11:28Z, 4.5 minutes later. The operator saw both mails; the text message of the start came within minutes too. No message failed.
+
+For the next test with `amtool alert add`: give `--start` too. With only `--end`, the alert shows the end time as its start.
