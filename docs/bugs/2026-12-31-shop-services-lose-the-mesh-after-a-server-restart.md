@@ -1,6 +1,8 @@
 # A refresh of Hostinger takes the shop out of the mesh (first seen as "after a server restart")
 
-**Status:** LANDED — `218b0ed3` on `k3d-manager-v1.52.2`, 2027-01-01, SM-E1 passed (39 tests, red on the old code, 7 of 7 planted mistakes caught). Not live: until the hub has this commit and SM-E2 has passed, a refresh of Hostinger still breaks the shop.
+**Status:** LIVE-VERIFIED — `218b0ed3`, 2027-01-01: a real refresh of Hostinger kept the mesh label, and the shop works without a restart by hand (SM-E1 and SM-E2 passed). `deploy_keycloak` is tested offline only.
+**Fix commit:** 218b0ed3
+**Live evidence:** 2027-01-01 · run sm-e2-hostinger-refresh-20270101 · env ubuntu-hostinger · scenario one-refresh-keeps-the-mesh-label-and-the-shop · commit b3370802 · proves fix
 **Priority:** P2: the shop's products, orders and basket failed for about 11 hours; workaround: after each refresh of Hostinger, restart the three services
 **Introduced by:** `1b97c7cc` (2026-03-31) wrote the namespace apply; it does harm since Argo CD manages this namespace with the mesh label
 **Introducing change reviewed:** unknown
@@ -9,7 +11,6 @@
 **Intent approval words:** "yes" to "Do you approve the checks SM-E1 and SM-E2, so that Luna can build the repair for the shop?"; the question showed the code of the checks
 **Intent approved:** operator, 2027-01-01
 **Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
-**Waiting on:** live check — since 2027-01-01
 **Target:** the next bug-fix release after v1.52.1 (operator, 2026-12-31: "then we can leave for the next bug fix")
 **Severity:** demo shop unusable, databases untouched
 **Prior art:** `docs/bugs/2026-10-20-hostinger-multi-service-502-kubernetes-api-timeouts.md` (by name; another cause); the similarity search was unavailable (Keychain locked for the session)
@@ -147,3 +148,11 @@ If SM-E2 fails, the way back is that of 2026-12-31: `rollout restart` of the thr
 ## Not in this repair
 
 A message that names the fault: a shop that fails for hours was only seen as "health report is late". The check of the shop after a refresh is the first example for the plan of automatic live checks (operator, 2027-01-01: "yes").
+
+## Live check SM-E2 (2027-01-01, hub at `b3370802`, started by the operator, read by Claude)
+
+- The refresh ran through the repaired step: the pull secret of `shopping-cart-apps` was written during it.
+- All labels of the three namespaces are the same before and after, `istio.io/dataplane-mode=ambient` included. All annotations of `shopping-cart-apps` and `shopping-cart-payment` are the same. `shopping-cart-data` lost only `kubectl.kubernetes.io/last-applied-configuration`, the trace of our old apply; the last writer of that namespace is Argo CD, not our script.
+- istio-cni: no "disabled from ambient mesh" since the start of the refresh; the same search finds 14 such lines from the days before, so the search works. ztunnel: no connection error.
+- Products 200 and orders 401 from outside, for two minutes after the end; product-catalog, order-service and basket-service are the same pods as before.
+- During the refresh the shop answered 502 twice, for about 10 seconds each. By the times, this is the refresh itself: it restarts the SSH tunnel, and later the frontend. This was so before the repair and is not part of it.

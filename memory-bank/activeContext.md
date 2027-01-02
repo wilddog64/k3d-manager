@@ -8,7 +8,7 @@
 **Can finish next session**
 
 1. **v1.52.1 is released** (2027-01-01, PR #180, merge `df235520`, tag `v1.52.1`); protection of `main` is back on; agent pages published from the tag. Branch now: `k3d-manager-v1.52.2`.
-   - v1.52.2, four bugs: the shop first (cause proven 2027-01-01: our own refresh removes the mesh label; repair LANDED `218b0ed3`, SM-E1 passed; CI green on `b3370802`, state before the refresh captured; next: hub deploy of `b3370802` and one refresh of Hostinger by the operator for SM-E2; until then no refresh of Hostinger without a restart of the three shop services after it), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
+   - v1.52.2, four bugs: the shop first (DONE, LIVE-VERIFIED 2027-01-01: `218b0ed3`, hub at `b3370802`, one refresh of Hostinger kept the mesh label; a refresh is safe again); next the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
    - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
    - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
    - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, two open questions; step 1 is done: `main` requires nine checks since 2027-01-01 (a renamed CI job must be renamed there too, else every PR waits). Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
@@ -31,7 +31,7 @@
 
 **Set aside until 2027-01-03 (groom)**
 
-7. **Shop loses the mesh after a server restart** (`docs/bugs/2026-12-31-shop-services-lose-the-mesh-after-a-server-restart.md`, P2): v1.52.2. owner: Claude, by 2027-01-10.
+7. **Shop loses the mesh after a server restart** (`docs/bugs/2026-12-31-shop-services-lose-the-mesh-after-a-server-restart.md`, P2): DONE, LIVE-VERIFIED 2027-01-01 (v1.52.2).
 8. **Zero-trust step 3a, Prometheus only on the tailnet** (`docs/plans/zero-trust-3a-prometheus.md`): waits for the review by the security lead (by 01-04), then ZP-E1 to ZP-E3. owner: Claude, live by 2027-01-10.
 9. **Live checks that need the operator** (state not checked today): GK-E2 second half and HT-E2 by 01-03; FR-E2, one real order to the review service, before 01-05; GU-E2; SL-E2; CR-CE2, CR-DE2. owner: operator with Claude, by 2027-01-05.
 10. **Groom list:** `docs/ideas.md`; `CLAUDE.md` and `MEMORY.md` a little over their size limit; undecided bugs and new P3s; about 130 finished review runs to close after a look; dependabot PRs #176 and #170. owner: Claude, by 2027-01-03.
