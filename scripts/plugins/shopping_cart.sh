@@ -462,6 +462,13 @@ function shopping_cart_resolve_ghcr_pat() {
   _err "[acg-up] no credential that can pull from ghcr.io (env GHCR_PAT, Vault, gh CLI all failed) — run: gh auth refresh -h github.com -s read:packages  (or: pbpaste | bin/rotate-ghcr-pat with a classic PAT that has read:packages)"
 }
 
+function _shopping_cart_ensure_app_namespace() {
+  local ctx="$1" ns="$2" found
+  found="$(kubectl get namespace "$ns" --context "$ctx" --ignore-not-found -o name)" || return 1
+  [[ -z "$found" ]] || return 0
+  kubectl create namespace "$ns" --context "$ctx" >/dev/null
+}
+
 function shopping_cart_create_ghcr_pull_secret() {
   local ns _ctx
   _ctx="${APP_CONTEXT:-$(_acg_provider_context "$(_acg_resolve_provider)")}"
@@ -470,9 +477,7 @@ function shopping_cart_create_ghcr_pull_secret() {
   _dockercfg=$(printf '{"auths":{"ghcr.io":{"auth":"%s"}}}' "${_auth}" | base64 | tr -d '\n')
   _auth=""
   for ns in shopping-cart-apps shopping-cart-payment shopping-cart-data; do
-    kubectl create namespace "$ns" --context "${_ctx}" \
-      --dry-run=client -o yaml \
-      | kubectl apply --context "${_ctx}" -f - >/dev/null
+    _shopping_cart_ensure_app_namespace "${_ctx}" "$ns" || return 1
     case "$ns" in
       shopping-cart-data)
         kubectl label namespace "$ns" --context "${_ctx}" \

@@ -108,7 +108,11 @@ HELP
    done
 
    _info "[keycloak] Deploying to namespace: $KEYCLOAK_NAMESPACE"
-   _kubectl create namespace "$KEYCLOAK_NAMESPACE" --dry-run=client -o yaml | _kubectl apply -f - >/dev/null
+   local _keycloak_ns_found
+   _keycloak_ns_found="$(_kubectl get namespace "$KEYCLOAK_NAMESPACE" --ignore-not-found -o name)" || return 1
+   if [[ -z "$_keycloak_ns_found" ]]; then
+      _kubectl create namespace "$KEYCLOAK_NAMESPACE" >/dev/null || return 1
+   fi
 
    _info "[keycloak] Adding Helm repository: $KEYCLOAK_HELM_REPO_NAME"
    _helm repo add "$KEYCLOAK_HELM_REPO_NAME" "$KEYCLOAK_HELM_REPO_URL"
