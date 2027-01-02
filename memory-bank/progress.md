@@ -191,3 +191,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 required checks tested on a throwaway branch (a red check blocks, a skipped job counts as green); the change on `main` waits for the operator.
 - 2027-01-01 `main` requires nine checks (operator: "yes"), read back; both Dependabot PRs have all nine.
 - 2027-01-01 Shop repair LANDED `218b0ed3` (Luna; three weak tests repaired and one added by Claude; one test of the worker could hang because its stand-in read from stdin). SM-E1 passed, SM-E2 waits for the hub deploy. raptor version names built and checked, with the security lead before the landing. t-rex manual pushed.
+- 2027-01-01 Shop repair: all 7 checks green on `b3370802`. State before the refresh captured read only: `shopping-cart-apps` has the mesh label, products 200, orders 401. Operator has the commands for hub deploy, refresh and the way back.
