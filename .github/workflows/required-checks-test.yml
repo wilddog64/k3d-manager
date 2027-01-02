@@ -1,0 +1,33 @@
+---
+name: Required checks test
+
+"on":
+  pull_request:
+    branches:
+      - throwaway/required-checks-base
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
+  test:
+    if: true
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - run: "true"
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
+  alertmanager-behaviour:
+    if: true
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
