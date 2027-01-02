@@ -197,3 +197,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 Argo CD CVE scan: second cause found on the hub, the keys for mail and PagerDuty are empty. Question to the operator: way of the alert (recommended: metric, then Alertmanager).
 - 2027-01-02 Argo CD CVE scan: operator chose way A (metric, Prometheus, Alertmanager). Measured: v3.5.13 has 27 serious CVEs, v3.6.7 has 15, the upgrade removes 12. Question open: alert only when an upgrade removes at least one.
 - 2027-01-02 Argo CD CVE scan: plan written (11 tests, checks AC-E1 and AC-E2), sent to Neon for review.
+- 2027-01-02 Argo CD CVE scan: Neon reviewed the plan (READY WITH FIXES, four blocking points, all confirmed and in). Waits for the approval of AC-E1 and AC-E2. Four ideas added for the groom of 01-03.
