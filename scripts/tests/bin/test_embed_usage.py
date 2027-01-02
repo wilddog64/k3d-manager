@@ -124,6 +124,23 @@ def test_busy_records_are_kept_and_written_once(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().err == ""
 
 
+def test_many_calls_on_a_busy_database_wait_only_once(tmp_path, monkeypatch):
+    target = tmp_path / "usage.sqlite"
+    monkeypatch.setenv("K3DM_EMBED_USAGE", str(target))
+    assert target.parent == tmp_path, "many-calls fixture must target a scratch path"
+    _make_usage_db(target)
+    holder = sqlite3.connect(target)
+    holder.execute("BEGIN IMMEDIATE")
+    started = time.monotonic()
+    for _ in range(50):
+        embed_usage.record("sent")
+    assert time.monotonic() - started < 2
+    holder.rollback()
+    holder.close()
+    embed_usage.record("sent")
+    assert embed_usage.today()["sent"] == 51
+
+
 def test_successful_retry_forgets_kept_counts(tmp_path, monkeypatch):
     target = tmp_path / "usage.sqlite"
     monkeypatch.setenv("K3DM_EMBED_USAGE", str(target))

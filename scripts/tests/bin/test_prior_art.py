@@ -1012,7 +1012,11 @@ def test_a_counter_that_cannot_write_changes_nothing(monkeypatch, tmp_path, caps
         lock.close()
     assert len(vectors) == 3 and all(len(vector) == pa.EMBED_DIM for vector in vectors)
     err = capsys.readouterr().err
-    assert err.count("\n") == 1 and "marked-folder" not in err
+    # agent-audit: allow assert-removed a busy counter keeps its counts and says nothing; a broken one says one line
+    assert err.count("\n") == (0 if fault == "locked" else 1) and "marked-folder" not in err
+    if lock:
+        pa.embed_usage.record("sent")
+        assert _counted() == {"sent": 5, "ok": 3}
 
 
 def test_nothing_of_a_request_is_kept(monkeypatch, capsys):

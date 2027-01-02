@@ -112,7 +112,9 @@ def record(kind, n=1, now=None):
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         stamp = time.time() if now is None else now
-        _save(key, 0.5, {(_day(stamp), kind): (n, stamp)})
+        # Counts already wait for this database: try, but do not make the caller wait again.
+        timeout = 0 if _PENDING.get(key) else 0.5
+        _save(key, timeout, {(_day(stamp), kind): (n, stamp)})
     except Exception as exc:
         if not _busy(exc):
             _fault(path or "default", exc)
