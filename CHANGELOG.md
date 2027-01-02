@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- A refresh of a cluster keeps the labels of a namespace that exists already. Before, it removed the mesh label of the shop, and products, orders and basket failed until three services were restarted.
+
 ## [1.52.1] - 2027-01-01
 
 **Summary:** Bug fixes and hardening: critical alerts also reach the mailbox and a private Slack, Hostinger tells when the hub is dead, a protected project is built in a closed copy, and a build starts only after a plain yes to exactly its checks.

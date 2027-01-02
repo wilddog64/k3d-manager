@@ -8,12 +8,14 @@
 **Can finish next session**
 
 1. **v1.52.1 is released** (2027-01-01, PR #180, merge `df235520`, tag `v1.52.1`); protection of `main` is back on; agent pages published from the tag. Branch now: `k3d-manager-v1.52.2`.
-   - v1.52.2, four bugs: the shop first (cause proven 2027-01-01: our own refresh removes the mesh label; SM-E1 and SM-E2 approved, Luna builds `shop-namespace-labels`; until it is live no refresh of Hostinger without a restart of the three shop services after it), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
+   - v1.52.2, four bugs: the shop first (cause proven 2027-01-01: our own refresh removes the mesh label; repair LANDED `218b0ed3`, SM-E1 passed; next: CI green, hub deploy and one refresh of Hostinger by the operator for SM-E2; until then no refresh of Hostinger without a restart of the three shop services after it), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
    - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
    - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
    - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, two open questions; step 1 is done: `main` requires nine checks since 2027-01-01 (a renamed CI job must be renamed there too, else every PR waits). Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
    - Text messages: the gateway is unreliable. A better way to the phone is a choice of the operator.
    owner: Claude.
+   - raptor v0.0.8, version names `PROJECT-vX.Y.Z`: built, all tests green, 18 of 18 planted mistakes caught; not landed, the security lead reads the diff first (letter of 2027-01-01). security-checks v0.3.1: raptor says ready, the operator presses Promote.
+   - t-rex manual (English and Chinese) is pushed in `ai-tutorial`, branch `t-rex-manual`; it builds on `lib-foundation-manual`. The operator merges both.
 2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.
 3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
 4. **A sign that says when `/clear` is safe** (operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.

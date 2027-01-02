@@ -1,6 +1,6 @@
 # A refresh of Hostinger takes the shop out of the mesh (first seen as "after a server restart")
 
-**Status:** OPEN — the shop works again since 2026-12-31 (three services restarted by the operator); the cause is proven since 2027-01-01 and not repaired: the next refresh breaks the shop again
+**Status:** LANDED — `218b0ed3` on `k3d-manager-v1.52.2`, 2027-01-01, SM-E1 passed (39 tests, red on the old code, 7 of 7 planted mistakes caught). Not live: until the hub has this commit and SM-E2 has passed, a refresh of Hostinger still breaks the shop.
 **Priority:** P2: the shop's products, orders and basket failed for about 11 hours; workaround: after each refresh of Hostinger, restart the three services
 **Introduced by:** `1b97c7cc` (2026-03-31) wrote the namespace apply; it does harm since Argo CD manages this namespace with the mesh label
 **Introducing change reviewed:** unknown
@@ -9,7 +9,7 @@
 **Intent approval words:** "yes" to "Do you approve the checks SM-E1 and SM-E2, so that Luna can build the repair for the shop?"; the question showed the code of the checks
 **Intent approved:** operator, 2027-01-01
 **Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
-**Waiting on:** dispatch — since 2027-01-01
+**Waiting on:** live check — since 2027-01-01
 **Target:** the next bug-fix release after v1.52.1 (operator, 2026-12-31: "then we can leave for the next bug fix")
 **Severity:** demo shop unusable, databases untouched
 **Prior art:** `docs/bugs/2026-10-20-hostinger-multi-service-502-kubernetes-api-timeouts.md` (by name; another cause); the similarity search was unavailable (Keychain locked for the session)
