@@ -1,4 +1,4 @@
-## Handoff — 2027-01-01 10:10 PST — v1.52.1 before its release PR — START HERE
+## Handoff — 2027-01-01 10:10 PST — v1.52.1 is released, v1.52.2 started — START HERE
 
 - **Read first, private:** `~/.local/share/k3d-manager/private-notes/2027-01-01-handoff-private.md`: the private projects. This repo is public: copy nothing from it.
 - **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English, short answers, facts first, one question last.
@@ -7,12 +7,12 @@
 
 **Can finish next session**
 
-1. **v1.52.1, the rest before the release PR** (goal 2027-01-05):
-   - Alert settings for Hostinger: landed `d721ffcd`, tests closed after Fable's blind review in `b387942f`, CI green on it (7 of 7, checked 2027-01-01). The operator applied them on Hostinger and Alertmanager loaded them: LIVE-VERIFIED, HC-E2 passed 2027-01-01 (mail in the mailbox, counter 5 to 7 on Hostinger, Slack 0). Nothing is open there. Detail: `docs/bugs/2027-01-01-critical-alerts-of-hostinger-have-only-the-text-message.md`.
-   - The command runs from the checkout; the new promote hint reaches the hub with the next hub deploy. `deploy/hub` is `0f3c54af` since 2027-01-01.
-   - Text messages: the gateway is unreliable (DH-E2 mail right, text message sent and not arrived; HC-E2 start texts almost two hours late, end text at once). A better way to the phone is a choice of the operator after the release.
-   - PR #180 is open since 2027-01-01 (head `0f3c54af`, CI green, on the hub since then, read-only check of hub and Hostinger fine). Copilot requested. Left: Copilot's findings, the operator's yes to the agent pages by hash, CI again, then the operator merges. Commits after `0f3c54af` are documents and repairs of the review.
-   owner: Claude with the operator, by 2027-01-05.
+1. **v1.52.1 is released** (2027-01-01, PR #180, merge `df235520`, tag `v1.52.1`); protection of `main` is back on; agent pages published from the tag. Branch now: `k3d-manager-v1.52.2`.
+   - v1.52.2, four bugs: the shop first (spec, cause needs proof), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
+   - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
+   - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
+   - Text messages: the gateway is unreliable. A better way to the phone is a choice of the operator.
+   owner: Claude.
 2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.
 3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
 4. **A sign that says when `/clear` is safe** (operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.

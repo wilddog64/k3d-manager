@@ -987,7 +987,7 @@ Bug carried here (triage 2026-10-15): [`vectordb-corpus-axis-fractional-ticks`](
 
 PR lifecycle history moved to v1.54.0 on 2026-10-29 (over the five-plan cap).
 
-### Patch release — v1.52.1
+### Patch release — v1.52.1 (released 2027-01-01, PR #180)
 
 Bug-fix only (operator, 2026-12-29: "sounds good. let's get v1.52.1 started"). Branch `k3d-manager-v1.52.1`, comes before v1.53.0. Eight P2 bugs:
 
