@@ -8,9 +8,10 @@
 **Can finish next session**
 
 1. **v1.52.1 is released** (2027-01-01, PR #180, merge `df235520`, tag `v1.52.1`); protection of `main` is back on; agent pages published from the tag. Branch now: `k3d-manager-v1.52.2`.
-   - v1.52.2, four bugs: the shop first (spec, cause needs proof), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
+   - v1.52.2, four bugs: the shop first (cause proven 2027-01-01: our own refresh removes the mesh label; spec next; until then no refresh of Hostinger without a restart of the three shop services after it), then the Argo CD CVE scan, the late end of a critical alert, the embedding counter.
    - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
    - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
+   - Auto-merge for patch releases (operator "sure", 2027-01-01): Claude writes the plan, required CI checks on `main` first. Automatic live checks: idea row, operator asked for objections.
    - Text messages: the gateway is unreliable. A better way to the phone is a choice of the operator.
    owner: Claude.
 2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.

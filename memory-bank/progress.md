@@ -184,3 +184,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 agent pages for v1.52.1 approved by the operator ("yes", hash 284746d0b487…, full hash in PR #180); publish after the tag.
 - 2027-01-01 PR #180 reviewed by Copilot: one point is wanted behaviour, one is a real gap in the approval code (captured, operator decides if it blocks), CodeQL point repaired.
 - 2027-01-01 v1.52.1 RELEASED: PR #180 merged (df235520), tag and GitHub release, protection of main restored, branch k3d-manager-v1.52.2 cut from the merge.
+- 2027-01-01 shop bug: cause proven (apply of an almost empty namespace in the refresh removes the mesh label), not the server restart. Auto-merge plan agreed by the operator.
