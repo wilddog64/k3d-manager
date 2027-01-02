@@ -1,0 +1,47 @@
+# A small patch release merges by itself when GitHub itself has seen every check
+
+**Status:** DRAFT — 2027-01-01; not for dispatch before the open questions are answered
+**Priority:** step 1 belongs to the security track; steps 2 and 3 get their release at the groom of 2027-01-03
+**Operator's words:** 2027-01-01, "I thinking if we can allow patch release auto-merged!", then "sure" to a plan with the required checks on `main` first
+**Idea rows:** `docs/ideas.md`, 2026-11-30 (fast lane with auto-merge, staged path agreed 2026-12-06) and 2026-12-05 (risk tiers)
+
+## Facts (read only, GitHub API, 2027-01-01)
+
+- `main` needs one review and `enforce_admins` is on. The list of **required checks is empty**: GitHub would accept a merge with red tests. Only our own routine stops it.
+- The ruleset `main` forbids only a deletion and a forced push.
+- Auto-merge is switched off for the repository.
+- All commits come from the operator's account, and nobody can approve their own PR. So each release needs `enforce_admins` off for some minutes. In this time every rule of `main` is off for the owner, also a required check.
+- A merge to `main` deploys nothing. The hub reads `deploy/hub`, and only the operator moves it.
+- v1.52.1 had 204 files, v1.51.2 had 240, v1.51.1 had 624. With the conditions below, v1.52.1 would have waited for the operator: it changed gates and had an open gap.
+
+## Step 1: GitHub requires the checks (useful also without auto-merge)
+
+Required on `main`, from the CI of PR #180: `lint`, `test (1)` to `test (4)`, `test-python`, `alertmanager-behaviour`, `CodeQL`, `GitGuardian Security Checks`. The operator or Claude sets them by one API call, after the operator's yes; the command, the state before and the way back are shown first.
+
+To prove first, on a throwaway PR: a red check blocks the merge; a job that is skipped does not block for ever; a Dependabot PR still gets every check.
+
+## Step 2: the conditions as one check, `release-ready`
+
+A patch release may merge by itself only if all of this is true for the **last commit** of the PR:
+
+1. every required check is green, and no review comment is open
+2. no file of the gate and security list changed (the fixed core of `scripts/lib/spec_intent.py`, `.github/`, the rule files, Vault, ESO, branch protection)
+3. no known gap is open: no bug that names this release as its origin waits for the operator
+4. the hub ran the same code, and the live checks passed on it (`docs/plans/live-checks-that-run-by-themselves.md`)
+5. the operator approved the agent pages by hash
+
+A fact that cannot be read counts as "no". Then the PR waits for the operator, as today.
+
+## Step 3: who merges
+
+Only after step 2 has run for three releases and only reported, without a merge. See question 2.
+
+## Never by itself
+
+Minor and major releases, deploys to the hub, changes on Hostinger, Promote in raptor, and each change to these rules.
+
+## Open questions for the operator, asked one at a time
+
+1. May step 1 be done now, ahead of the rest? Recommendation: yes.
+2. Who gives the one review that `main` needs? (a) a small GitHub App that approves only when `release-ready` is green; (b) no required review any more, the required checks replace it. Recommendation: (a), because (b) opens `main` for every other PR too. The security lead reads this first.
+3. How many files may a patch release have to merge by itself? Recommendation: 50, without documents.
