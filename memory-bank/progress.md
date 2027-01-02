@@ -186,3 +186,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-01 v1.52.1 RELEASED: PR #180 merged (df235520), tag and GitHub release, protection of main restored, branch k3d-manager-v1.52.2 cut from the merge.
 - 2027-01-01 shop bug: cause proven (apply of an almost empty namespace in the refresh removes the mesh label), not the server restart. Auto-merge plan agreed by the operator.
 - 2027-01-01 plan for the shop repair written (SM-E1, SM-E2), waits for approval; plan for automatic live checks agreed.
+- 2027-01-01 SM-E1 and SM-E2 (shop repair) approved by the operator; Luna builds it.

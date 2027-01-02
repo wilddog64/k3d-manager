@@ -5,7 +5,7 @@
 **Introduced by:** `cd45d709`
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2027-01-01
+**Waiting on:** operator decision — since 2027-01-01
 **Triage:** security track, after v1.52.1 — operator, 2027-01-01 ("yes" to "Do you agree to release v1.52.1 with this known gap, and to repair it afterwards on the security track?")
 **Prior art:** `docs/bugs/2026-12-29-spec-gate-accepts-an-approval-nobody-gave.md` — read, the plan of this gate; it says "a code of exactly these checks" and does not name the parts that are left out. Similarity search not run
 **Found by:** Copilot, PR #180 (two comments, one cause)
