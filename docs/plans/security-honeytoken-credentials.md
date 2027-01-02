@@ -6,7 +6,7 @@
 with next release" (after discussing an autonomous AI pentest agent: planner + knowledge graph + parallel shell workers)
 **Intent approved:** pending (spec not written)
 **Track:** `docs/security/zero-trust.md` step 6 (Detection and response); complements
-`docs/plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md` (authorization and edge detection, no decoys)
+`docs/plans/security-ai-attack-surface-and-trust-boundaries.md` (authorization and edge detection, no decoys)
 
 **Also a design input for:** `docs/plans/tw-stock-business-repo-bootstrap.md` (Security architecture), operator
 2026-12-09 — the real-time stock app for the friend, if the contract is signed, adopts this design from day one.

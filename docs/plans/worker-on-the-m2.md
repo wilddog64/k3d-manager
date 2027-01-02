@@ -2,7 +2,7 @@
 
 **Status:** DRAFT, 2027-01-02 (Claude). A design to decide on, not a spec
 **Asked by:** operator, 2027-01-02: "let's do first step and plan for 2"
-**Before it:** [`remote-test-for-more-projects.md`](remote-test-for-more-projects.md)
+**Before it:** [`v1.54.0-remote-test-for-more-projects.md`](v1.54.0-remote-test-for-more-projects.md)
 **Security review:** the security lead reads it before a spec is written
 **History:** "M2 as the development node" was dropped at the groom of 2026-12-06: 16 GB memory, shared with other programs, and the disk of the M4 is not short. This plan is smaller: one worker, no move of the workplace.
 

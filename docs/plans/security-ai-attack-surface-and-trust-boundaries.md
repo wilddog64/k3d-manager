@@ -2,7 +2,7 @@
 
 **Status:** PROPOSED — documentation only; no implementation, dispatch, credential change, or deployment authorized
 **Filed:** 2026-11-03
-**Release:** v1.54.0 (plan 4 of 5, subject to current release-slot reconciliation)
+**Release:** none: security track since 2027-01-02 (operator: "yes"), it holds no place in a release. Before that `v1.54.0-ai-attack-surface-security-boundary-hardening.md`, v1.54.0
 **Branch:** authored on `k3d-manager-v1.43.14`, amended on `k3d-manager-v1.43.15` (2026-11-10); implement only on the release branch it is groomed into
 **Priority:** P1 security foundation
 **Component:** cloud-bridge, webhook/Slack ChatOps, Hermes, ask-docs/find-similar-docs, GitHub Actions, Mac hub and external monitoring

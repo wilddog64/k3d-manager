@@ -124,7 +124,7 @@
 - The charter holds: only our own systems, no real secret, nothing is changed by a check, never the hub.
 - Results about the Macs are never written in this public repository.
 - A failed prompt attack test is a security bug, never below P2.
-- `docs/plans/zero-trust-step2-agents-cannot-read-browser-sessions.md` and `docs/plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md`
+- `docs/plans/zero-trust-step2-agents-cannot-read-browser-sessions.md` and `docs/plans/security-ai-attack-surface-and-trust-boundaries.md`
   build the protection; this project only tests it.
 
 ## Open questions (asked one at a time, with each part's spec)

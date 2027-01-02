@@ -12,9 +12,9 @@
 **Approval:** operator, 2026-11-10: "go for those three as you suggested (approved)" (filing)
 **Intent approved:** operator, 2026-11-11 ("P2/P3 approved")
 **Filed:** 2026-11-10
-**Detected by:** Fable review of `docs/plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md` (finding G2); verified by Claude in code, 2026-11-10
+**Detected by:** Fable review of `docs/plans/security-ai-attack-surface-and-trust-boundaries.md` (finding G2); verified by Claude in code, 2026-11-10
 **Branch:** `k3d-manager-v1.43.15`
-**Related:** `docs/plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md` item 8 (edge detection reads the counter this adds)
+**Related:** `docs/plans/security-ai-attack-surface-and-trust-boundaries.md` item 8 (edge detection reads the counter this adds)
 
 ## Evidence (Claude, 2026-11-10, `k3d-manager-v1.43.15`)
 
