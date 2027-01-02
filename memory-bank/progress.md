@@ -206,3 +206,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2027-01-02 Embedding counter: EC-E1 approved by the operator, Luna builds (`embedding-counter-busy`).
 - 2027-01-02 Argo CD CVE scan repair LANDED (`f086b0b8`), AC-E1 passed (29 planted mistakes caught after Claude rewrote the tests). Open: hub deploy and AC-E2 by the operator.
 - 2027-01-02 Late end of a critical alert LANDED (`a5bd6499`), CE-E1 passed. Open: `make alertmanager-config` on the hub and for Hostinger by the operator, then CE-E2.
+- 2027-01-02 Embedding counter LANDED and VERIFIED (`d5814c55`, `0310c2ef`), EC-E1 passed; one extra test file approved by the operator. All four bugs of v1.52.2 are in the code. Next: CI, hub deploy, alert settings on both clusters, AC-E2 and CE-E2 (operator), then the release PR.

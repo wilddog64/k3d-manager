@@ -8,18 +8,18 @@
 **Can finish next session**
 
 1. **v1.52.1 is released** (2027-01-01, PR #180, merge `df235520`, tag `v1.52.1`); protection of `main` is back on; agent pages published from the tag. Branch now: `k3d-manager-v1.52.2`.
-   - v1.52.2, four bugs: the shop first (DONE, LIVE-VERIFIED 2027-01-01: `218b0ed3`, hub at `b3370802`, one refresh of Hostinger kept the mesh label; a refresh is safe again); next the Argo CD CVE scan (found: its mail and PagerDuty keys are empty on the hub, so `curl` alone does not help; operator chose way A, through Prometheus, and an alert only when the newest version removes a serious CVE; plan AC-E1/AC-E2 written in the bug doc; Neon: ready with fixes, all in; AC-E1 and AC-E2 approved 2027-01-02, Luna builds (`argocd-cve-scan-metrics`)), the late end of a critical alert, the embedding counter.
+   - v1.52.2, four bugs: the shop first (DONE, LIVE-VERIFIED 2027-01-01: `218b0ed3`, hub at `b3370802`, one refresh of Hostinger kept the mesh label; a refresh is safe again); next the Argo CD CVE scan (found: its mail and PagerDuty keys are empty on the hub, so `curl` alone does not help; operator chose way A, through Prometheus, and an alert only when the newest version removes a serious CVE; plan AC-E1/AC-E2 written in the bug doc; Neon: ready with fixes, all in; LANDED `f086b0b8`, AC-E2 open), the late end of a critical alert (LANDED `a5bd6499`, CE-E2 open), the embedding counter (VERIFIED `0310c2ef`). Next: hub deploy, `make alertmanager-config` for hub and Hostinger, AC-E2, CE-E2, then the release PR.
    - Security track: the approval code does not cover `proves`, `command`, `interface` (`docs/bugs/2027-01-01-the-approval-code-does-not-cover-what-the-evidence-proves.md`). Claude writes the plan, the security lead reads it before the landing.
    - lib-foundation through raptor: both Claudes recommend it; Claude writes the plan, the operator decides. After that the root-owned Python.
    - Auto-merge for patch releases (operator "sure", 2027-01-01): draft `docs/plans/auto-merge-for-small-patch-releases.md`, two open questions; step 1 is done: `main` requires nine checks since 2027-01-01 (a renamed CI job must be renamed there too, else every PR waits). Automatic live checks: draft `docs/plans/live-checks-that-run-by-themselves.md`, two open questions, four limits in the idea row, first example is the shop check after a refresh.
    - Text messages: the gateway is unreliable. A better way to the phone is a choice of the operator.
    owner: Claude.
-   - raptor v0.0.8, version names `PROJECT-vX.Y.Z`: built, all tests green, 18 of 18 planted mistakes caught; not landed, the security lead reads the diff first (letter of 2027-01-01). security-checks v0.3.1: promoted by the operator 2027-01-01 (main and tag at `2e53f55`, same content as the tested `f9963c5`); live checks PB-E2 and PB-E3 still open.
+   - raptor v0.0.8, version names `PROJECT-vX.Y.Z`: LANDED 2027-01-02 (`5a560c3`), verified by the security lead; VN-E2 open, with `raptor-v0.0.9`. security-checks v0.3.1: promoted by the operator 2027-01-01 (main and tag at `2e53f55`, same content as the tested `f9963c5`); live checks PB-E2 and PB-E3 still open.
    - t-rex manual (English and Chinese) is pushed in `ai-tutorial`, branch `t-rex-manual`; it builds on `lib-foundation-manual`. The operator merges both.
 2. **Unsteady promote test**: LANDED `bcbb265d`, 2027-01-01, PT-E1 passed. Nothing open.
 3. **Restore drill:** SD-E2 passed and is written in `docs/plans/v1.52.0-scheduled-dr-drill.md` (drill on the locked M2, publish by the timer of the M4). Left: SD-E3 after the Sunday run of 2027-01-03. owner: Claude, by 2027-01-03.
 4. **A sign that says when `/clear` is safe** (operator "yes" to a plan): mock-up of the four signs in the status line, then the plan, in the Claude settings repository. owner: Claude, by 2027-01-03.
-5. **Counter that loses counts under load** (`docs/bugs/2026-12-31-embedding-counter-stops-for-five-minutes-after-one-busy-database.md`): open. owner: Claude, by 2027-01-05.
+5. **Counter that loses counts under load**: VERIFIED 2027-01-02 (v1.52.2). Nothing open.
 
 **System upgrades (operator, 2027-01-01)**
 

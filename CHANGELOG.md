@@ -4,6 +4,9 @@
 
 ### Fixed
 - A refresh of a cluster keeps the labels of a namespace that exists already. Before, it removed the mesh label of the shop, and products, orders and basket failed until three services were restarted.
+- The nightly scan of Argo CD tells its result: an alert comes when the newest version removes serious CVEs, or when no scan has succeeded for 36 hours. Before, its mails were never sent. The job no longer holds a mail or PagerDuty key and no longer downloads `kubectl`. A broken report ends the job.
+- The end of a critical alert is told after about 5 minutes, not after up to 2 hours. It works after `make alertmanager-config` on the hub, and with `CONTEXT=ubuntu-hostinger` for Hostinger.
+- The counter of the embedding requests keeps its counts while its database is busy. Before, it stopped for five minutes and lost them.
 
 ## [1.52.1] - 2027-01-01
 

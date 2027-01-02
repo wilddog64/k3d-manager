@@ -1,6 +1,7 @@
 # Bug: the embedding counter stops for five minutes after one busy database
 
-**Status:** OPEN
+**Status:** VERIFIED — 2027-01-02 (`d5814c55`, `0310c2ef`); EC-E1 passed; no live check in the plan
+**Fix commit:** `d5814c55`, `0310c2ef`
 **Priority:** P3 (proposed; counts are too low when two programs write at once, and the test is red by chance on a slow computer)
 **Introduced by:** `2b7e12bc`
 **Should have been caught by:** review
@@ -8,7 +9,7 @@
 **Triage:** patch → v1.52.2 — operator, 2027-01-01 ("ok, let's release v1.52.1, and get v1.52.2 started" to "Do you want these four bugs in v1.52.2?")
 **Intent approval words:** "yes" to "Do you approve the check EC-E1, so that Luna can build the repair of the embedding counter?"; the question showed the code of the check
 **Intent approved:** operator, 2027-01-02
-**Waiting on:** fix running — since 2027-01-02
+**Approval:** operator, 2027-01-02, "yes" to "Do you approve that the landing of the embedding counter repair also changes the test file `scripts/tests/bin/test_prior_art.py`, which was not in the plan?"
 **Branch:** `k3d-manager-v1.52.2`
 **Prior art:** `docs/bugs/2026-12-29-embed-usage-test-fails-the-day-after-its-fixed-date.md` — read, same test, other cause; exact-slug search of `docs/bugs/` and `docs/issues/`; similarity search not run
 
@@ -80,6 +81,7 @@ No live check: the counter is a help for the daily quota, and the test uses two 
 |---|---|
 | `scripts/lib/hermes/embed_usage.py` | the change |
 | `scripts/tests/bin/test_embed_usage.py` | T1 to T6 |
+| `scripts/tests/bin/test_prior_art.py` | added 2027-01-02 (see Approval): a busy counter prints nothing and its counts are written later |
 
 ## Rules for the worker
 
@@ -91,3 +93,14 @@ No live check: the counter is a help for the daily quota, and the test uses two 
 
 - Do NOT touch a live cluster, `memory-bank/` or a file outside the table.
 - Do NOT create a pull request, and do NOT skip hooks (`--no-verify`).
+
+## Result of EC-E1, 2027-01-02
+
+T1 to T8 pass; ten runs in a row were green, and five more after the last change. On the code before, T1, T4 and T6 are red. All planted mistakes of the table are caught.
+
+Two changes by Claude after the worker:
+
+- The write is outside the lock, so threads wait side by side and not one after the other (the webhook answers several questions at once).
+- A fault of this plan: it limited the wait of one call, not of many. With a busy database each count of a long run would have waited 0.5 seconds. `test_prior_art.py` found it. Now only the first call waits; while counts are kept, the next calls try without waiting.
+
+Not shown by a test: the lock around the kept counts. Without it two threads would have to meet within microseconds; checked by reading only.
