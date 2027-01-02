@@ -18,7 +18,18 @@
 
 Required on `main`, from the CI of PR #180: `lint`, `test (1)` to `test (4)`, `test-python`, `alertmanager-behaviour`, `CodeQL`, `GitGuardian Security Checks`. The operator or Claude sets them by one API call, after the operator's yes; the command, the state before and the way back are shown first.
 
-To prove first, on a throwaway PR: a red check blocks the merge; a job that is skipped does not block for ever; a Dependabot PR still gets every check.
+Proven 2027-01-01 with four small PRs (#181 to #184) against a protected throwaway branch with the same nine checks, each bound to its app; closed and deleted after the test:
+
+| PR | GitHub says |
+|---|---|
+| one check red | `BLOCKED` |
+| all green | `CLEAN` |
+| `alertmanager-behaviour` skipped | `CLEAN`: **a skipped job counts as green** |
+| the whole group `test` skipped | `BLOCKED`: the four names never appear |
+
+The two open Dependabot PRs (#170, #176) have all nine; there `CodeQL` is `NEUTRAL`, which GitHub's rules count as passed (to be seen on `main` after the change).
+
+What this does not stop: a PR that changes `.github/workflows/ci.yml` itself, for example to skip a job. So step 2 sends every PR that touches `.github/` to the operator.
 
 ## Step 2: the conditions as one check, `release-ready`
 
