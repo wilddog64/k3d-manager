@@ -264,7 +264,7 @@ A change is **small** only when all five points hold:
 5. Every file in the spec's Files table is on `scripts/etc/agents/standing-approval.list`; paths in the fixed security and gate core are never eligible.
 
 For a small change Claude approves the intents, starts the worker, verifies and lands it without a card. The spec says
-`**Intent approved:** standing approval, YYYY-MM-DD`, and `**Intent approval words:**` names the four points in one line. It never says "operator".
+`**Intent approved:** standing approval, YYYY-MM-DD`, and `**Intent approval words:**` names points 1 to 4 in one line (the tool checks point 5 itself). It never says "operator".
 Everything else stays: spec, Acceptance, red on pre-fix, verification, review, WIP limit.
 Every dispatch card shows its `checks-…` code. A yes without the code in the question is asked again. After the yes, do not write the code again before the start: a new mention counts as a new question.
 
